@@ -76,6 +76,16 @@ MCP support includes local stdio servers and HTTP MCP endpoints. Add and test a
 server on the Agents page, then attach it to an agent. The client initializes,
 lists tools, and calls tools over the MCP protocol.
 
+**Agent import/export.** The Agents page can export all custom agents as one JSON
+bundle (`/api/agents/export`) or a single agent (`/api/agents/{id}/export`), and
+import either a bundle or a single agent (`/api/agents/import`). Exports contain
+only portable fields — name, slug, description, system prompt, model, tools, and
+MCP server IDs — and presets are not included because they ship with the app.
+Every imported tool ID must exist in the built-in registry and every MCP server
+ID must already exist; invalid entries are rejected with a specific message
+instead of being saved and failing at run time. Import with `overwrite: true` to
+update an agent that shares a slug; without it a duplicate slug is an error.
+
 **Lite mode** is the barebones path: `uv run guiaagent serve --lite` starts with
 agents and MCP hidden and the API rejecting agent/MCP management. It is aimed at
 users who want the core guided workflow with less machinery. Full mode is the

@@ -352,6 +352,12 @@ def list_agents() -> list[dict[str, Any]]:
     return [_agent_row(row) for row in rows]
 
 
+def get_agent_by_slug(slug: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM agents WHERE slug = ?", (slug,)).fetchone()
+    return _agent_row(row) if row else None
+
+
 def get_agent(agent_id: str) -> dict[str, Any] | None:
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM agents WHERE id = ?", (agent_id,)).fetchone()
@@ -398,6 +404,7 @@ def create_agent(
 def update_agent(agent_id: str, **fields: Any) -> dict[str, Any] | None:
     allowed = {
         "name",
+        "slug",
         "description",
         "system_prompt",
         "model",

@@ -27,6 +27,10 @@ const els = {
   closeAgentModal: $("#closeAgentModal"),
   cancelAgent: $("#cancelAgent"),
   agentMessage: $("#agentMessage"),
+  exportAllBtn: $("#exportAllBtn"),
+  importBtn: $("#importBtn"),
+  importFile: $("#importFile"),
+  importMessage: $("#importMessage"),
   runModal: $("#runModal"),
   runModalTitle: $("#runModalTitle"),
   runForm: $("#runForm"),
@@ -116,7 +120,7 @@ function renderAgents() {
           </div>
           <div class="row">
             <button class="ghost" type="button" data-run="${escapeHtml(agent.id)}">Run</button>
-            ${agent.is_preset ? "" : `<button class="ghost" type="button" data-delete="${escapeHtml(agent.id)}">Delete</button>`}
+            ${agent.is_preset ? "" : `<button class="ghost" type="button" data-export="${escapeHtml(agent.id)}">Export</button><button class="ghost" type="button" data-delete="${escapeHtml(agent.id)}">Delete</button>`}
           </div>
         </article>`;
     })
@@ -228,6 +232,61 @@ async function deleteAgent(agentId) {
     await loadAgents();
   } catch (error) {
     alert(error.message);
+  }
+}
+
+function downloadJson(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function exportAllAgents() {
+  try {
+    const data = await api("/api/agents/export");
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadJson(`guiaagent-agents-${stamp}.json`, data);
+    els.importMessage.textContent = `Exported ${data.agents.length} custom agent(s).`;
+  } catch (error) {
+    els.importMessage.textContent = error.message;
+  }
+}
+
+async function exportSingleAgent(agentId) {
+  try {
+    const data = await api(`/api/agents/${agentId}/export`);
+    downloadJson(`guiaagent-agent-${data.slug}.json`, data);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function importAgentFile(file) {
+  if (!file) return;
+  let payload;
+  try {
+    payload = JSON.parse(await file.text());
+  } catch {
+    els.importMessage.textContent = "That file is not valid JSON.";
+    return;
+  }
+  els.importMessage.textContent = "Importing…";
+  try {
+    const data = await api("/api/agents/import", { method: "POST", body: { payload } });
+    const parts = [];
+    if (data.imported?.length) parts.push(`${data.imported.length} imported`);
+    if (data.skipped?.length) parts.push(`${data.skipped.length} updated`);
+    if (data.errors?.length) parts.push(`${data.errors.length} failed`);
+    els.importMessage.textContent = `Import complete: ${parts.join(", ") || "nothing changed"}.`;
+    await loadAgents();
+  } catch (error) {
+    els.importMessage.textContent = error.message;
   }
 }
 
@@ -379,12 +438,21 @@ async function deleteMcp(serverId) {
 
 function bindEvents() {
   els.newAgentBtn.addEventListener("click", () => openAgentModal());
+  els.exportAllBtn.addEventListener("click", exportAllAgents);
+  els.importBtn.addEventListener("click", () => els.importFile.click());
+  els.importFile.addEventListener("change", () => {
+    const file = els.importFile.files?.[0];
+    els.importFile.value = "";
+    importAgentFile(file);
+  });
   els.closeAgentModal.addEventListener("click", closeAgentModal);
   els.cancelAgent.addEventListener("click", closeAgentModal);
   els.agentForm.addEventListener("submit", saveAgent);
   els.agentGrid.addEventListener("click", (event) => {
     const run = event.target.closest("[data-run]");
     if (run) return openRunModal(run.dataset.run);
+    const exportBtn = event.target.closest("[data-export]");
+    if (exportBtn) return exportSingleAgent(exportBtn.dataset.export);
     const del = event.target.closest("[data-delete]");
     if (del) deleteAgent(del.dataset.delete);
   });

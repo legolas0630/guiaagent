@@ -7,13 +7,20 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import db
-from .agents import ensure_presets, require_agent
+from .agents import (
+    AgentImportError,
+    ensure_presets,
+    export_agent_payload,
+    export_agents_bundle,
+    import_agent_payload,
+    require_agent,
+)
 from .config import get_api_key, load_settings, public_settings, save_settings, set_api_key
 from .llm import LLMError, chat
 from .mcp import MCPError, connect_and_list_tools
@@ -238,6 +245,83 @@ def create_agent(payload: AgentIn) -> dict[str, Any]:
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class AgentImportIn(BaseModel):
+    payload: dict[str, Any]
+    overwrite: bool = False
+
+
+@app.get("/api/agents/export")
+def export_agents() -> dict[str, Any]:
+    """Export custom agents as a portable JSON bundle (presets ship with the app)."""
+
+    _ensure_full("Agent export")
+    ensure_presets()
+    custom = [agent for agent in db.list_agents() if not agent["is_preset"]]
+    return export_agents_bundle(custom)
+
+
+@app.get("/api/agents/{agent_id}/export")
+def export_agent(agent_id: str) -> dict[str, Any]:
+    _ensure_full("Agent export")
+    agent = db.get_agent(agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    return export_agent_payload(agent)
+
+
+@app.post("/api/agents/import")
+def import_agents(payload: AgentImportIn) -> dict[str, Any]:
+    """Import one agent or a bundle, validating every tool and MCP ID first."""
+
+    _ensure_full("Agent import")
+    body = payload.payload
+    overwrite = payload.overwrite or bool(body.get("overwrite"))
+
+    if isinstance(body.get("agents"), list):
+        entries = body["agents"]
+    elif "name" in body:
+        entries = [body]
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Import body must be an agent object or a bundle with an 'agents' list.",
+        )
+
+    known_mcp = {server["id"] for server in db.list_mcp_servers()}
+    imported: list[dict[str, str]] = []
+    skipped: list[dict[str, str]] = []
+    errors: list[dict[str, Any]] = []
+
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            errors.append({"index": index, "errors": ["Agent must be a JSON object."]})
+            continue
+        try:
+            result = import_agent_payload(
+                entry,
+                overwrite=overwrite,
+                known_mcp_ids=known_mcp,
+            )
+        except AgentImportError as exc:
+            errors.append({"index": index, "slug": entry.get("slug"), "errors": exc.errors})
+            continue
+        target = skipped if result["updated"] else imported
+        target.append({"id": result["id"], "slug": result["slug"]})
+
+    if not imported and not skipped:
+        detail = "; ".join(
+            f"item {item['index']}: {'; '.join(item['errors'])}" for item in errors[:3]
+        )
+        raise HTTPException(status_code=400, detail=detail or "No agents to import.")
+
+    return {
+        "imported": imported,
+        "skipped": skipped,
+        "errors": errors,
+        "count": len(imported) + len(skipped),
+    }
 
 
 @app.patch("/api/agents/{agent_id}")

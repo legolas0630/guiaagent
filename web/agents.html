@@ -43,7 +43,13 @@
             MCP servers.
           </p>
         </div>
-        <button id="newAgentBtn" class="primary" type="button">New agent</button>
+        <div class="row">
+          <button id="exportAllBtn" class="ghost" type="button">Export all JSON</button>
+          <button id="importBtn" class="ghost" type="button">Import JSON</button>
+          <input id="importFile" type="file" accept="application/json,.json" class="hidden" />
+          <button id="newAgentBtn" class="primary" type="button">New agent</button>
+        </div>
+        <p id="importMessage" class="muted"></p>
       </div>
 
       <div id="agentGrid" class="agent-grid"></div>
@@ -136,6 +142,6 @@
       </div>
     </div>
 
-    <script src="/agents.js?v=5"></script>
+    <script src="/agents.js?v=6"></script>
   </body>
 </html>
