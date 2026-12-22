@@ -1,0 +1,305 @@
+"""Workflow orchestration: extract, draft, persist, and return a session."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from . import db
+from .config import Settings
+from .llm import chat_json, LLMError
+
+EXTRACTION_SYSTEM = {
+    "es": (
+        "Eres Guia, un asistente de captura de clientes. Lee la petición y extrae "
+        "solo información que está o claramente implicada. No inventes precios, "
+        "fechas ni marcas. Si falta un dato, déjalo en 'Por confirmar' y úsalo "
+        "en missing_info. Responde con un objeto JSON válido y nada más."
+    ),
+    "en": (
+        "You are Guia, a client-intake assistant. Read the request and extract "
+        "only information that is present or clearly implied. Do not invent prices, "
+        "dates, or brands. If a value is missing, use 'TBD' and list it in missing_info. "
+        "Reply with one valid JSON object and nothing else."
+    ),
+}
+
+EXTRACTION_USER = {
+    "es": (
+        "Extrae: client_name, project, deliverables (lista), requirements (lista), "
+        "deadline, budget, tone, missing_info (lista), summary (una oración).\n"
+        "Usa 'Por confirmar' para deadline/budget si no aparecen."
+    ),
+    "en": (
+        "Extract: client_name, project, deliverables (list), requirements (list), "
+        "deadline, budget, tone, missing_info (list), summary (one sentence). "
+        "Use 'TBD' for deadline/budget when they are not present."
+    ),
+}
+
+DRAFT_SYSTEM = {
+    "es": (
+        "Eres Guia, redactor de propuestas para freelancers. Escribe un correo "
+        "corto, profesional y cercano. No prometas plazos o precios que no estén "
+        "en la extracción. Incluye una llamada a la acción clara. Responde con un "
+        "objeto JSON válido y nada más."
+    ),
+    "en": (
+        "You are Guia, a proposal writer for freelancers. Write a short, professional, "
+        "friendly email. Do not promise timelines or prices that are not in the "
+        "extraction. Include a clear call to action. Reply with one valid JSON object "
+        "and nothing else."
+    ),
+}
+
+DRAFT_USER = {
+    "es": (
+        "Crea una propuesta con: subject, body (correo completo), next_steps (lista), "
+        "quote (objeto con amount/currency/notes o null). Usa los datos de la extracción."
+    ),
+    "en": (
+        "Create a proposal with: subject, body (full email), next_steps (list), "
+        "quote (object with amount/currency/notes or null). Use the extraction data."
+    ),
+}
+
+
+def _first_line(text: str) -> str:
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            return line
+    return ""
+
+
+def _find_deliverables(text: str, locale: str) -> list[str]:
+    es = locale.lower().startswith("es")
+    cues = {
+        "es": [
+            ("landing page", "landing page"),
+            ("sitio web", "sitio web"),
+            ("página web", "página web"),
+            ("app", "aplicación"),
+            ("aplicación", "aplicación"),
+            ("diseño", "diseño"),
+            ("logo", "logo"),
+            ("copy", "copy"),
+            ("contenido", "contenido"),
+            ("base de datos", "base de datos"),
+            ("automatización", "automatización"),
+        ],
+        "en": [
+            ("landing page", "landing page"),
+            ("website", "website"),
+            ("web site", "website"),
+            ("app", "app"),
+            ("application", "application"),
+            ("design", "design"),
+            ("logo", "logo"),
+            ("copy", "copy"),
+            ("content", "content"),
+            ("database", "database"),
+            ("automation", "automation"),
+        ],
+    }[locale.lower().startswith("es") and "es" or "en"]
+    lowered = text.lower()
+    found: list[str] = []
+    for needle, label in cues:
+        if needle.lower() in lowered and label not in found:
+            found.append(label)
+    return found[:3] or (["Servicio acordado"] if es else ["Agreed service"])
+
+
+def _find_budget(text: str) -> str:
+    patterns = [
+        r"\$\s?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:\s*(?:mxn|mexicanos?|usd|dólares?|pesos))?",
+        r"\b\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:mxn|mexicanos?|usd|dólares?|pesos)\b",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            return match.group(0).strip()
+    if re.search(r"\bpresupuesto\b|\bbudget\b", text, re.I):
+        return "Por confirmar"
+    return "Por confirmar"
+
+
+def _find_deadline(text: str) -> str:
+    months_es = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
+    months_en = "january|february|march|april|may|june|july|august|september|october|november|december"
+    patterns = [
+        rf"(?:la\s+)?semana\s+del\s+\d{{1,2}}\s+de\s+(?:{months_es})",
+        rf"\d{{1,2}}\s+de\s+(?:{months_es})(?:\s+de\s+\d{{4}})?",
+        rf"\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}",
+        rf"(?:by\s+)?(?:{months_en})\s+\d{{1,2}}(?:,?\s+\d{{4}})?",
+        r"\b(?:next\s+week|this\s+week|manana|tomorrow)\b",
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, text, re.I)
+        if match:
+            return match.group(0).strip()
+    return "Por confirmar"
+
+
+def mock_extraction(input_text: str, locale: str = "es") -> dict[str, Any]:
+    es = locale.lower().startswith("es")
+    text = input_text.strip()
+    project = re.sub(
+        r"^\s*(necesito|requiero|quiero|me gustaría|busco|need\w*|want\w*)\s+",
+        "",
+        text,
+        flags=re.I,
+    )
+    project = project.splitlines()[0].strip()
+    if len(project) > 120:
+        project = re.split(r",\s*con\b|\s+con\s+", project, maxsplit=1)[0]
+    if len(project) > 180:
+        project = project[:177].rsplit(" ", 1)[0] + "…"
+    if not project:
+        project = "Servicio nuevo" if es else "New service"
+    project = project[:1].upper() + project[1:]
+
+    deliverables = _find_deliverables(text, locale)
+    budget = _find_budget(text)
+    deadline = _find_deadline(text)
+    missing: list[str] = []
+    if "Por confirmar" in budget or "TBD" in budget:
+        missing.append("presupuesto" if es else "budget")
+    if "Por confirmar" in deadline or "TBD" in deadline:
+        missing.append("fecha límite" if es else "deadline")
+
+    summary = (
+        f"{project}. Entregas: {', '.join(deliverables)}."
+    )
+    requirements: list[str] = []
+    keywords = ["necesito", "requiero", "quiero", "con "] if es else ["need", "want", "require", "with "]
+    for line in text.splitlines():
+        cleaned = line.strip("- •")
+        if any(word in line.lower() for word in keywords):
+            requirements.append(cleaned)
+    requirements = requirements[:4] or [summary]
+
+    return {
+        "client_name": "Cliente" if es else "Client",
+        "project": project,
+        "deliverables": deliverables,
+        "requirements": requirements,
+        "deadline": deadline,
+        "budget": budget,
+        "tone": "Profesional y cercano" if es else "Professional and friendly",
+        "missing_info": missing,
+        "summary": summary,
+    }
+
+
+def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]:
+    es = locale.lower().startswith("es")
+    project = extraction.get("project") or ("el proyecto" if es else "the project")
+    deliverables = extraction.get("deliverables") or []
+    missing = extraction.get("missing_info") or []
+    budget = extraction.get("budget") or ("Por confirmar" if es else "TBD")
+    deadline = extraction.get("deadline") or ("Por confirmar" if es else "TBD")
+
+    deliverable_lines = "\n".join(f"- {item}" for item in deliverables) or (
+        "- El servicio acordado" if es else "- The agreed service"
+    )
+    missing_line = ""
+    if missing:
+        missing_line = (
+            "\nPara cerrar el alcance, necesito que confirms: "
+            + ", ".join(missing)
+            + ".\n"
+            if es
+            else "\nTo close the scope, I need you to confirm: "
+            + ", ".join(missing)
+            + ".\n"
+        )
+
+    if es:
+        subject = f"Propuesta para {project}"
+        body = (
+            f"Hola,\n\n"
+            f"Gracias por compartir los detalles de {project}. Con la información "
+            f"recibida, puedo apoyarte con:\n{deliverable_lines}\n"
+            f"{missing_line}\n"
+            f"Inversión: {budget}.\nPlazo: {deadline}.\n\n"
+            f"¿Te funciona una llamada breve esta semana para ajustar los detalles?\n\n"
+            f"Saludos."
+        )
+        next_steps = [
+            "Confirmar alcance y fechas",
+            "Ajustar propuesta y estimación",
+            "Enviar para aprobación",
+        ]
+    else:
+        subject = f"Proposal for {project}"
+        body = (
+            f"Hello,\n\n"
+            f"Thank you for sharing the details of {project}. Based on what you "
+            f"shared, I can help with:\n{deliverable_lines}\n"
+            f"{missing_line}\n"
+            f"Investment: {budget}.\nTimeline: {deadline}.\n\n"
+            f"Would a short call this week work to review the details?\n\n"
+            f"Best regards"
+        )
+        next_steps = [
+            "Confirm scope and dates",
+            "Adjust proposal and estimate",
+            "Send for approval",
+        ]
+
+    return {
+        "subject": subject,
+        "body": body,
+        "next_steps": next_steps,
+        "quote": {
+            "amount": budget,
+            "currency": "MXN" if es else "USD",
+            "notes": "Confirmar alcance y condiciones finales." if es else "Confirm final scope and terms.",
+        },
+    }
+
+
+def extract(settings: Settings, input_text: str, locale: str = "es") -> dict[str, Any]:
+    if settings.mock:
+        return mock_extraction(input_text, locale)
+    lang = "es" if locale.lower().startswith("es") else "en"
+    try:
+        return chat_json(
+            settings,
+            EXTRACTION_SYSTEM[lang],
+            EXTRACTION_USER[lang] + "\n\nREQUEST:\n" + input_text,
+        )
+    except LLMError as exc:
+        raise RuntimeError(f"Extraction failed: {exc}") from exc
+
+
+def build_draft(settings: Settings, extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]:
+    if settings.mock:
+        return mock_draft(extraction, locale)
+    lang = "es" if locale.lower().startswith("es") else "en"
+    try:
+        return chat_json(
+            settings,
+            DRAFT_SYSTEM[lang],
+            DRAFT_USER[lang]
+            + "\n\nEXTRACTION:\n"
+            + json.dumps(extraction, ensure_ascii=False),
+        )
+    except LLMError as exc:
+        raise RuntimeError(f"Draft failed: {exc}") from exc
+
+
+def run_workflow(
+    settings: Settings,
+    session_id: str,
+    input_text: str,
+    locale: str = "es",
+) -> dict[str, Any] | None:
+    extraction = extract(settings, input_text, locale)
+    db.save_extraction(session_id, extraction)
+    draft = build_draft(settings, extraction, locale)
+    db.save_draft(session_id, draft)
+    db.add_message(session_id, "assistant", "Extracción y borrador listos.", kind="system")
+    return db.get_session(session_id)

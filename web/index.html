@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GuiaAgent</title>
+    <meta
+      name="description"
+      content="Guided work, without the learning curve. Client intake, drafting, and review in one place."
+    />
+    <link rel="stylesheet" href="/styles.css?v=3" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <div class="orb orb-one"></div>
+      <div class="orb orb-two"></div>
+      <div class="grain"></div>
+    </div>
+
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span class="brand-text">
+          <strong>GuiaAgent</strong>
+          <small data-i18n="tagline">Guided work, without the learning curve.</small>
+        </span>
+      </a>
+      <div class="top-actions">
+        <span id="modeBadge" class="badge">Demo</span>
+        <button id="langBtn" class="ghost" type="button">EN</button>
+        <button id="settingsBtn" class="ghost" type="button" data-i18n="settings">Settings</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <section class="panel composer">
+          <h2 data-i18n="newWork">Nuevo trabajo</h2>
+          <label for="input" data-i18n="inputLabel">Pega la petición del cliente</label>
+          <textarea
+            id="input"
+            data-i18n-placeholder="inputPlaceholder"
+            placeholder="Ej.: Necesito una landing page para mi estudio de arquitectura, con formulario y blog. Quiero publicarla para la semana del 15 de diciembre. Presupuesto aproximado de $40,000 MXN."
+            rows="8"
+          ></textarea>
+          <div class="row">
+            <button id="sampleBtn" class="ghost" type="button" data-i18n="sample">Usar ejemplo</button>
+            <button id="runBtn" class="primary" type="button" data-i18n="run">Crear borrador</button>
+          </div>
+          <p id="formError" class="error" hidden></p>
+        </section>
+
+        <section class="panel history-panel">
+          <h2 data-i18n="history">Historial</h2>
+          <div id="history" class="history"></div>
+        </section>
+      </aside>
+
+      <section class="main">
+        <div id="empty" class="empty">
+          <div class="empty-mark" aria-hidden="true">→</div>
+          <h2 data-i18n="emptyTitle">Empieza con una petición real</h2>
+          <p data-i18n="emptyText">
+            Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador
+            para que lo revises.
+          </p>
+        </div>
+
+        <div id="result" class="result hidden">
+          <div class="result-head">
+            <div>
+              <span class="eyebrow" data-i18n="resultEyebrow">Sesión en revisión</span>
+              <h2 id="sessionTitle">—</h2>
+            </div>
+            <span id="statusBadge" class="status">—</span>
+          </div>
+
+          <div class="steps">
+            <article class="step">
+              <div class="step-num">1</div>
+              <div class="step-body">
+                <h3 data-i18n="whatToldMe">Qué me contaste</h3>
+                <p id="summary" class="summary"></p>
+                <dl id="extraction" class="extraction"></dl>
+                <div id="deliverablesWrap" class="deliverables">
+                  <strong data-i18n="deliverables">Entregables</strong>
+                  <ul id="deliverablesList"></ul>
+                </div>
+                <div id="missingWrap" class="missing hidden">
+                  <strong data-i18n="missing">Falta confirmar</strong>
+                  <ul id="missingList"></ul>
+                </div>
+              </div>
+            </article>
+
+            <article class="step">
+              <div class="step-num">2</div>
+              <div class="step-body">
+                <h3 data-i18n="draftReady">Borrador listo</h3>
+                <textarea id="draft" rows="14" spellcheck="true"></textarea>
+                <div class="row">
+                  <button id="copyBtn" class="ghost" type="button" data-i18n="copy">Copiar</button>
+                  <button id="saveBtn" class="ghost" type="button" data-i18n="save">Guardar cambios</button>
+                  <button id="approveBtn" class="primary" type="button" data-i18n="approve">Aprobar</button>
+                  <button id="exportBtn" class="ghost" type="button" data-i18n="export">Exportar</button>
+                </div>
+                <p id="draftNote" class="muted"></p>
+              </div>
+            </article>
+
+            <article class="step">
+              <div class="step-num">3</div>
+              <div class="step-body">
+                <h3 data-i18n="next">Siguiente paso</h3>
+                <ul id="nextSteps" class="next-steps"></ul>
+                <p class="muted" data-i18n="nothingSent">
+                  Nada se envió automáticamente. Revisa y aprueba tú.
+                </p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="settingsTitle" data-i18n="settings">Settings</h2>
+          <button id="closeSettings" class="ghost" type="button" data-i18n="close">Close</button>
+        </div>
+        <p class="muted" data-i18n="settingsIntro">
+          Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.
+        </p>
+
+        <label for="baseUrl" data-i18n="baseUrl">Base URL</label>
+        <input id="baseUrl" type="url" spellcheck="false" />
+
+        <label for="model" data-i18n="model">Modelo</label>
+        <input id="model" type="text" spellcheck="false" />
+
+        <label for="apiKey" data-i18n="apiKey">API key</label>
+        <input id="apiKey" type="password" autocomplete="off" data-i18n-placeholder="apiKeyPlaceholder" placeholder="No configurada" />
+
+        <label for="localeSelect" data-i18n="outputLanguage">Idioma de salida</label>
+        <select id="localeSelect">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+        </select>
+
+        <label class="check" for="mockToggle">
+          <input id="mockToggle" type="checkbox" />
+          <span data-i18n="demoMode">Demo mode (sin modelo)</span>
+        </label>
+
+        <div class="row">
+          <button id="testSettings" class="ghost" type="button" data-i18n="test">Probar conexión</button>
+          <button id="saveSettings" class="primary" type="button" data-i18n="saveSettings">Guardar</button>
+        </div>
+        <p id="settingsMessage" class="muted"></p>
+      </div>
+    </div>
+
+    <script src="/app.js?v=3"></script>
+  </body>
+</html>

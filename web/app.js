@@ -1,0 +1,477 @@
+const $ = (selector) => document.querySelector(selector);
+
+const els = {
+  modeBadge: $("#modeBadge"),
+  langBtn: $("#langBtn"),
+  settingsBtn: $("#settingsBtn"),
+  input: $("#input"),
+  sampleBtn: $("#sampleBtn"),
+  runBtn: $("#runBtn"),
+  formError: $("#formError"),
+  history: $("#history"),
+  empty: $("#empty"),
+  result: $("#result"),
+  sessionTitle: $("#sessionTitle"),
+  statusBadge: $("#statusBadge"),
+  summary: $("#summary"),
+  extraction: $("#extraction"),
+  deliverablesList: $("#deliverablesList"),
+  missingWrap: $("#missingWrap"),
+  missingList: $("#missingList"),
+  draft: $("#draft"),
+  draftNote: $("#draftNote"),
+  copyBtn: $("#copyBtn"),
+  saveBtn: $("#saveBtn"),
+  approveBtn: $("#approveBtn"),
+  exportBtn: $("#exportBtn"),
+  nextSteps: $("#nextSteps"),
+  settingsModal: $("#settingsModal"),
+  closeSettings: $("#closeSettings"),
+  baseUrl: $("#baseUrl"),
+  model: $("#model"),
+  apiKey: $("#apiKey"),
+  localeSelect: $("#localeSelect"),
+  mockToggle: $("#mockToggle"),
+  testSettings: $("#testSettings"),
+  saveSettings: $("#saveSettings"),
+  settingsMessage: $("#settingsMessage"),
+};
+
+const I18N = {
+  es: {
+    tagline: "Trabajo guiado, sin curva de aprendizaje.",
+    settings: "Ajustes",
+    newWork: "Nuevo trabajo",
+    inputLabel: "Pega la petición del cliente",
+    inputPlaceholder:
+      "Ej.: Necesito una landing page para mi estudio de arquitectura, con formulario y blog. Quiero publicarla para la semana del 15 de diciembre. Presupuesto aproximado de $40,000 MXN.",
+    sample: "Usar ejemplo",
+    run: "Crear borrador",
+    creating: "Creando…",
+    history: "Historial",
+    noHistory: "Todavía no hay sesiones.",
+    emptyTitle: "Empieza con una petición real",
+    emptyText:
+      "Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador para que lo revises.",
+    resultEyebrow: "Sesión en revisión",
+    whatToldMe: "Qué me contaste",
+    deliverables: "Entregables",
+    missing: "Falta confirmar",
+    draftReady: "Borrador listo",
+    copy: "Copiar",
+    save: "Guardar cambios",
+    approve: "Aprobar",
+    export: "Exportar",
+    next: "Siguiente paso",
+    nothingSent: "Nada se envió automáticamente. Revisa y aprueba tú.",
+    close: "Cerrar",
+    settingsIntro:
+      "Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.",
+    baseUrl: "Base URL",
+    model: "Modelo",
+    apiKey: "API key",
+    apiKeyPlaceholder: "No configurada",
+    outputLanguage: "Idioma de salida",
+    demoMode: "Demo mode (sin modelo)",
+    test: "Probar conexión",
+    saveSettings: "Guardar",
+    inputRequired: "Escribe o pega una petición primero.",
+    saved: "Cambios guardados.",
+    approved: "Borrador aprobado y listo para exportar.",
+    copied: "Borrador copiado.",
+    settingsSaved: "Ajustes guardados.",
+    draftLoaded: "Borrador cargado. Edítalo y guarda cuando quieras.",
+    exported: "Exportación descargada.",
+    statusRunning: "Creando",
+    statusReady: "En revisión",
+    statusApproved: "Aprobado",
+    statusError: "Error",
+    labelsClient: "Cliente",
+    labelsProject: "Proyecto",
+    labelsDeadline: "Plazo",
+    labelsBudget: "Presupuesto",
+    labelsTone: "Tono",
+  },
+  en: {
+    tagline: "Guided work, without the learning curve.",
+    settings: "Settings",
+    newWork: "New work",
+    inputLabel: "Paste the client request",
+    inputPlaceholder:
+      "E.g.: I need a landing page for my architecture studio, with a form and a blog. I want it live by December 15. Budget around $40,000 MXN.",
+    sample: "Use example",
+    run: "Create draft",
+    creating: "Creating…",
+    history: "History",
+    noHistory: "No sessions yet.",
+    emptyTitle: "Start with a real request",
+    emptyText:
+      "Paste a brief, an email, or a message. Guia extracts the scope and prepares a draft for you to review.",
+    resultEyebrow: "Session under review",
+    whatToldMe: "What I heard",
+    deliverables: "Deliverables",
+    missing: "Needs confirmation",
+    draftReady: "Draft ready",
+    copy: "Copy",
+    save: "Save changes",
+    approve: "Approve",
+    export: "Export",
+    next: "Next step",
+    nothingSent: "Nothing is sent automatically. Review and approve it yourself.",
+    close: "Close",
+    settingsIntro:
+      "Your key is stored in the system secure store. Demo mode does not need a key.",
+    baseUrl: "Base URL",
+    model: "Model",
+    apiKey: "API key",
+    apiKeyPlaceholder: "Not configured",
+    outputLanguage: "Output language",
+    demoMode: "Demo mode (no model)",
+    test: "Test connection",
+    saveSettings: "Save",
+    inputRequired: "Add or paste a request first.",
+    saved: "Changes saved.",
+    approved: "Draft approved and ready to export.",
+    copied: "Draft copied.",
+    settingsSaved: "Settings saved.",
+    draftLoaded: "Draft loaded. Edit it and save whenever you like.",
+    exported: "Export downloaded.",
+    statusRunning: "Creating",
+    statusReady: "Under review",
+    statusApproved: "Approved",
+    statusError: "Error",
+    labelsClient: "Client",
+    labelsProject: "Project",
+    labelsDeadline: "Deadline",
+    labelsBudget: "Budget",
+    labelsTone: "Tone",
+  },
+};
+
+const state = {
+  settings: null,
+  session: null,
+  uiLocale: "es",
+  dirty: false,
+};
+
+function t(key) {
+  const dict = I18N[state.uiLocale] || I18N.es;
+  return dict[key] || I18N.es[key] || key;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+async function api(path, options = {}) {
+  const opts = { ...options, headers: { ...(options.headers || {}) } };
+  if (options.body && typeof options.body !== "string") {
+    opts.body = JSON.stringify(options.body);
+  }
+  opts.headers["Content-Type"] = "application/json";
+  const response = await fetch(path, opts);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || data.message || "Request failed.");
+  }
+  return data;
+}
+
+function applyStaticTexts() {
+  const dict = I18N[state.uiLocale] || I18N.es;
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    const value = dict[element.dataset.i18n];
+    if (value) element.textContent = value;
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+    const value = dict[element.dataset.i18nPlaceholder];
+    if (value) element.placeholder = value;
+  });
+  els.langBtn.textContent = state.uiLocale === "es" ? "EN" : "ES";
+}
+
+function updateModeBadge() {
+  els.modeBadge.textContent = state.settings?.mock ? "Demo" : "Live";
+}
+
+function statusLabel(status) {
+  return t(`status${status.charAt(0).toUpperCase()}${status.slice(1)}`) || status;
+}
+
+function showFormError(message) {
+  els.formError.textContent = message;
+  els.formError.hidden = !message;
+}
+
+function renderExtraction(extraction) {
+  const rows = [
+    [t("labelsClient"), extraction.client_name],
+    [t("labelsProject"), extraction.project],
+    [t("labelsDeadline"), extraction.deadline],
+    [t("labelsBudget"), extraction.budget],
+    [t("labelsTone"), extraction.tone],
+  ];
+  els.extraction.innerHTML = rows
+    .map(
+      ([label, value]) =>
+        `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value || "—")}</dd></div>`,
+    )
+    .join("");
+
+  const deliverables = Array.isArray(extraction.deliverables)
+    ? extraction.deliverables
+    : [];
+  els.deliverablesList.innerHTML = deliverables
+    .map((item) => `<li>${escapeHtml(item)}</li>`)
+    .join("");
+
+  const missing = Array.isArray(extraction.missing_info)
+    ? extraction.missing_info
+    : [];
+  if (missing.length) {
+    els.missingWrap.classList.remove("hidden");
+    els.missingList.innerHTML = missing
+      .map((item) => `<li>${escapeHtml(item)}</li>`)
+      .join("");
+  } else {
+    els.missingWrap.classList.add("hidden");
+  }
+}
+
+function renderSession(session) {
+  if (!session) return;
+  state.session = session;
+  state.dirty = false;
+
+  els.empty.classList.add("hidden");
+  els.result.classList.remove("hidden");
+  els.sessionTitle.textContent = session.title || "GuiaAgent";
+  els.statusBadge.textContent = statusLabel(session.status);
+  els.statusBadge.classList.toggle("approved", session.status === "approved");
+
+  const extraction = session.extraction || {};
+  els.summary.textContent = extraction.summary || "—";
+  renderExtraction(extraction);
+
+  els.draft.value = session.draft?.body || "";
+  els.draftNote.textContent =
+    session.status === "approved" ? t("approved") : t("draftLoaded");
+}
+
+async function loadHistory() {
+  try {
+    const sessions = await api("/api/sessions");
+    if (!sessions.length) {
+      els.history.innerHTML = `<p class="muted">${escapeHtml(t("noHistory"))}</p>`;
+      return;
+    }
+    els.history.innerHTML = sessions
+      .map(
+        (session) => `
+          <button class="history-item" type="button" data-id="${escapeHtml(session.id)}">
+            <strong>${escapeHtml(session.title)}</strong>
+            <span>${escapeHtml(statusLabel(session.status))} · ${escapeHtml(
+              new Date(session.created_at).toLocaleDateString(),
+            )}</span>
+          </button>`,
+      )
+      .join("");
+  } catch (error) {
+    els.history.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function loadSession(id) {
+  try {
+    const session = await api(`/api/sessions/${id}`);
+    renderSession(session);
+  } catch (error) {
+    showFormError(error.message);
+  }
+}
+
+async function createSession() {
+  const text = els.input.value.trim();
+  if (!text) {
+    showFormError(t("inputRequired"));
+    return;
+  }
+  showFormError("");
+  els.runBtn.disabled = true;
+  els.runBtn.textContent = t("creating");
+  try {
+    const session = await api("/api/sessions", {
+      method: "POST",
+      body: {
+        input_text: text,
+        locale: state.settings?.locale || "es",
+      },
+    });
+    renderSession(session);
+    await loadHistory();
+  } catch (error) {
+    showFormError(error.message);
+  } finally {
+    els.runBtn.disabled = false;
+    els.runBtn.textContent = t("run");
+  }
+}
+
+async function saveDraft() {
+  if (!state.session?.draft) return;
+  try {
+    const draft = { ...state.session.draft, body: els.draft.value };
+    const updated = await api(`/api/sessions/${state.session.id}/draft`, {
+      method: "POST",
+      body: { draft },
+    });
+    state.session = updated;
+    els.draftNote.textContent = t("saved");
+  } catch (error) {
+    els.draftNote.textContent = error.message;
+  }
+}
+
+async function approveDraft() {
+  if (!state.session) return;
+  try {
+    const draft = { ...state.session.draft, body: els.draft.value };
+    const updated = await api(`/api/sessions/${state.session.id}/approve`, {
+      method: "POST",
+      body: { draft },
+    });
+    renderSession(updated);
+  } catch (error) {
+    els.draftNote.textContent = error.message;
+  }
+}
+
+async function copyDraft() {
+  try {
+    await navigator.clipboard.writeText(els.draft.value);
+    els.draftNote.textContent = t("copied");
+  } catch {
+    els.draftNote.textContent = "Copy failed; select the text manually.";
+  }
+}
+
+function download(filename, content) {
+  const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function exportDraft() {
+  if (!state.session) return;
+  try {
+    const data = await api(`/api/sessions/${state.session.id}/export`, {
+      method: "POST",
+    });
+    download(data.filename, data.content);
+    els.draftNote.textContent = t("exported");
+  } catch (error) {
+    els.draftNote.textContent = error.message;
+  }
+}
+
+function openSettings() {
+  els.baseUrl.value = state.settings?.base_url || "";
+  els.model.value = state.settings?.model || "";
+  els.apiKey.value = "";
+  els.apiKey.placeholder = state.settings?.has_api_key
+    ? t("apiKeyPlaceholder")
+    : t("apiKeyPlaceholder");
+  els.localeSelect.value = state.settings?.locale || "es";
+  els.mockToggle.checked = Boolean(state.settings?.mock);
+  els.settingsMessage.textContent = "";
+  els.settingsModal.classList.remove("hidden");
+}
+
+function closeSettings() {
+  els.settingsModal.classList.add("hidden");
+}
+
+async function saveSettings() {
+  const payload = {
+    base_url: els.baseUrl.value.trim(),
+    model: els.model.value.trim(),
+    mock: els.mockToggle.checked,
+    locale: els.localeSelect.value,
+    api_key: els.apiKey.value.trim() || null,
+  };
+  try {
+    state.settings = await api("/api/settings", {
+      method: "PUT",
+      body: payload,
+    });
+    updateModeBadge();
+    els.settingsMessage.textContent = t("settingsSaved");
+  } catch (error) {
+    els.settingsMessage.textContent = error.message;
+  }
+}
+
+async function testSettings() {
+  els.settingsMessage.textContent = "…";
+  try {
+    const data = await api("/api/settings/test", { method: "POST" });
+    els.settingsMessage.textContent = data.message || "OK";
+  } catch (error) {
+    els.settingsMessage.textContent = error.message;
+  }
+}
+
+function bindEvents() {
+  els.runBtn.addEventListener("click", createSession);
+  els.sampleBtn.addEventListener("click", () => {
+    els.input.value =
+      "Necesito una landing page para mi estudio de arquitectura, con formulario y blog. Quiero publicarla para la semana del 15 de diciembre. Presupuesto aproximado de $40,000 MXN.";
+  });
+  els.langBtn.addEventListener("click", () => {
+    state.uiLocale = state.uiLocale === "es" ? "en" : "es";
+    applyStaticTexts();
+  });
+  els.settingsBtn.addEventListener("click", openSettings);
+  els.closeSettings.addEventListener("click", closeSettings);
+  els.settingsModal.addEventListener("click", (event) => {
+    if (event.target === els.settingsModal) closeSettings();
+  });
+  els.saveSettings.addEventListener("click", saveSettings);
+  els.testSettings.addEventListener("click", testSettings);
+  els.copyBtn.addEventListener("click", copyDraft);
+  els.saveBtn.addEventListener("click", saveDraft);
+  els.approveBtn.addEventListener("click", approveDraft);
+  els.exportBtn.addEventListener("click", exportDraft);
+  els.draft.addEventListener("input", () => {
+    state.dirty = true;
+    els.draftNote.textContent = t("draftLoaded");
+  });
+  els.history.addEventListener("click", (event) => {
+    const button = event.target.closest(".history-item");
+    if (button) loadSession(button.dataset.id);
+  });
+}
+
+async function init() {
+  bindEvents();
+  applyStaticTexts();
+  try {
+    state.settings = await api("/api/settings");
+    updateModeBadge();
+  } catch (error) {
+    els.settingsMessage.textContent = error.message;
+  }
+  await loadHistory();
+}
+
+init();
