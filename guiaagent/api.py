@@ -26,7 +26,7 @@ from .llm import LLMError, chat
 from .mcp import MCPError, connect_and_list_tools
 from .runner import run_agent as run_agent_loop
 from .templates import get_template, list_templates
-from .workflow import run_workflow
+from .workflow import MAX_CONTEXT_FILES, run_workflow
 
 def _web_dir() -> Path:
     """Locate the static web assets.
@@ -74,6 +74,8 @@ class CreateSessionIn(BaseModel):
     locale: str = "es"
     agent_id: str | None = None
     template_id: str | None = None
+    workspace_root: str = "."
+    context_files: list[str] = []
 
 
 class AgentIn(BaseModel):
@@ -198,12 +200,29 @@ def delete_memory(key: str) -> dict[str, bool]:
     return {"deleted": True}
 
 
+def _clean_context_files(values: list[str]) -> list[str]:
+    files: list[str] = []
+    for raw in values:
+        value = str(raw).strip()
+        if not value:
+            continue
+        if value not in files:
+            files.append(value)
+    if len(files) > MAX_CONTEXT_FILES:
+        raise HTTPException(400, f"At most {MAX_CONTEXT_FILES} context files per run.")
+    return files
+
+
 @app.post("/api/sessions")
 def create_session(payload: CreateSessionIn) -> dict[str, Any]:
     text = payload.input_text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="The request cannot be empty.")
     locale = _locale(payload.locale)
+    workspace_root = payload.workspace_root.strip() or "."
+    if "\x00" in workspace_root:
+        raise HTTPException(status_code=400, detail="Invalid workspace path.")
+    context_files = _clean_context_files(payload.context_files)
     try:
         agent = require_agent(payload.agent_id)
     except ValueError as exc:
@@ -220,6 +239,8 @@ def create_session(payload: CreateSessionIn) -> dict[str, Any]:
             locale,
             agent=agent,
             template=template,
+            workspace_root=workspace_root,
+            context_files=context_files,
         )
     except Exception as exc:
         db.set_status(session["id"], "error")

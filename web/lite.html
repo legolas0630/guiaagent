@@ -67,6 +67,16 @@
           <select id="templateSelect">
             <option value="">General</option>
           </select>
+          <label id="contextLabel" for="contextFiles" data-i18n="contextFiles">Archivos de contexto</label>
+          <textarea
+            id="contextFiles"
+            rows="2"
+            placeholder="brief.txt, notas/precios.md"
+            data-i18n-placeholder="contextFilesPlaceholder"
+          ></textarea>
+          <p class="muted small" data-i18n="contextHelp">
+            Solo lectura. Se adjuntan al borrador; si un archivo no existe, se avisa.
+          </p>
           <label for="input" data-i18n="inputLabel">Pega la petición del cliente</label>
           <textarea
             id="input"
@@ -220,6 +230,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=10"></script>
+    <script src="/app.js?v=11"></script>
   </body>
 </html>

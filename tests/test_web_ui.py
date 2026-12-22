@@ -102,3 +102,18 @@ def test_touch_targets_and_ios_zoom_are_handled():
     assert "min-height: 44px" in css
     assert "font-size: 16px" in css
     assert ".memory-form .field" in css
+
+
+def test_workflow_pages_expose_read_only_context_files():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="contextFiles"' in html, page
+        assert 'for="contextFiles"' in html, page
+        assert 'data-i18n="contextHelp"' in html, page
+        assert 'data-i18n-placeholder="contextFilesPlaceholder"' in html, page
+    app_js = read("app.js")
+    assert "contextFiles" in app_js
+    assert "body.context_files = files" in app_js
+    assert "labelsContext" in app_js
+    # The workflow never sends write tools or a write-capable context step.
+    assert "guia_write_file" not in app_js

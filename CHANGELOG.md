@@ -9,6 +9,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Bounded, read-only workspace context for workflow runs. The new request
+  fields `context_files` (up to 8 paths) and `workspace_root` make intake and
+  drafting read files through the existing tool registry, capped at 20,000
+  characters per file and 30,000 characters per run. Writes are impossible by
+  construction; paths outside the workspace, missing files, and budget exhaustion
+  are reported per file instead of failing the run, and file bodies stay out of
+  the stored metadata. Demo output stays deterministic and shows which files
+  were used in the draft and in the "What I heard" panel.
+- The workflow and lite pages expose a context-files field (comma/newline
+  separated, read-only) and show the number of files read versus requested.
+
+### Added
+
 - `guiaagent evals`: 16 extraction/drafting fixtures that run in demo mode with
   no API key and no network. They cover bilingual extraction (budgets, deadlines,
   weekdays, numeric dates, multi-line requirements), missing-info false

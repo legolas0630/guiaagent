@@ -9,6 +9,11 @@ from typing import Any
 from . import db
 from .config import Settings
 from .llm import chat_json, LLMError
+from .tools import execute_tool, log_tool_call
+
+MAX_CONTEXT_FILES = 8
+MAX_CONTEXT_CHARS = 30_000
+MAX_FILE_CHARS = 20_000
 
 EXTRACTION_SYSTEM = {
     "es": (
@@ -199,10 +204,99 @@ def _project_scope(text: str, locale: str) -> str:
     return candidate[:1].upper() + candidate[1:]
 
 
+def _public_context(context_files: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Strip file bodies from the stored context metadata."""
+
+    return [
+        {
+            "path": item.get("path", ""),
+            "ok": bool(item.get("ok")),
+            "chars": item.get("chars", 0),
+            "truncated": bool(item.get("truncated")),
+            "error": item.get("error"),
+        }
+        for item in context_files or []
+    ]
+
+
+def gather_context(
+    workspace_root: str,
+    paths: list[str] | None,
+    *,
+    session_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read bounded, read-only workspace files for a workflow run.
+
+    Only ``guia_read_file`` is ever used: workflows never propose or execute
+    writes, and the tool registry still refuses anything outside the workspace.
+    Missing or oversized files are reported per entry instead of failing the
+    run, so one bad path does not lose the whole intake.
+    """
+
+    gathered: list[dict[str, Any]] = []
+    used = 0
+    for raw in list(paths or [])[:MAX_CONTEXT_FILES]:
+        path = str(raw)
+        if used >= MAX_CONTEXT_CHARS:
+            gathered.append(
+                {
+                    "path": path,
+                    "ok": False,
+                    "chars": 0,
+                    "truncated": False,
+                    "error": "Context budget exhausted.",
+                }
+            )
+            continue
+        result = execute_tool(
+            "guia_read_file",
+            {"path": path},
+            workspace_root=workspace_root,
+        )
+        if session_id:
+            log_tool_call(session_id, "guia_read_file", {"path": path}, result)
+        if not result.get("ok"):
+            gathered.append(
+                {
+                    "path": path,
+                    "ok": False,
+                    "chars": 0,
+                    "truncated": False,
+                    "error": result.get("error") or "Could not read file.",
+                }
+            )
+            continue
+        content = str(result.get("result", {}).get("content", ""))
+        truncated = len(content) > MAX_FILE_CHARS
+        if truncated:
+            content = content[:MAX_FILE_CHARS]
+        gathered.append(
+            {
+                "path": path,
+                "ok": True,
+                "chars": len(content),
+                "truncated": truncated,
+                "error": None,
+                "content": content,
+            }
+        )
+        used += len(content)
+    return gathered
+
+
+def _context_appendix(context_files: list[dict[str, Any]] | None) -> str:
+    usable = [item for item in context_files or [] if item.get("ok")]
+    if not usable:
+        return ""
+    blocks = [f"### {item['path']}\n{item.get('content', '')}" for item in usable]
+    return "WORKSPACE CONTEXT (read-only files):\n\n" + "\n\n".join(blocks)
+
+
 def mock_extraction(
     input_text: str,
     locale: str = "es",
     template: dict[str, Any] | None = None,
+    context_files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     es = locale.lower().startswith("es")
     text = input_text.strip()
@@ -214,6 +308,17 @@ def mock_extraction(
     deliverables = _find_deliverables(text, locale)
     budget = _find_budget(text, locale)
     deadline = _find_deadline(text, locale)
+    context_text = "\n".join(
+        str(item.get("content", "")) for item in context_files or [] if item.get("ok")
+    )
+    if context_text:
+        # Context documents fill gaps the request left open; they never
+        # override what the client actually asked for.
+        placeholder = "Por confirmar" if es else "TBD"
+        if budget == placeholder:
+            budget = _find_budget(context_text, locale)
+        if deadline == placeholder:
+            deadline = _find_deadline(context_text, locale)
     missing: list[str] = []
     if "Por confirmar" in budget or "TBD" in budget:
         missing.append("presupuesto" if es else "budget")
@@ -243,6 +348,7 @@ def mock_extraction(
         "missing_info": missing,
         "summary": summary,
         "template": {"id": template["id"], "name": template["name"]} if template else None,
+        "context_files": _public_context(context_files),
     }
 
 
@@ -251,6 +357,7 @@ def mock_draft(
     locale: str = "es",
     template: dict[str, Any] | None = None,
     memories: list[dict[str, str]] | None = None,
+    context_files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     es = locale.lower().startswith("es")
     project = extraction.get("project") or ("el proyecto" if es else "the project")
@@ -274,6 +381,15 @@ def mock_draft(
             + ".\n"
         )
 
+    context_names = [item["path"] for item in context_files or [] if item.get("ok")]
+    context_line = ""
+    if context_names:
+        context_line = (
+            "Archivos de contexto: " + ", ".join(context_names) + ".\n"
+            if es
+            else "Context files: " + ", ".join(context_names) + ".\n"
+        )
+
     context_lines: list[str] = []
     if template:
         context_lines.append(
@@ -293,6 +409,7 @@ def mock_draft(
             f"Gracias por compartir los detalles de {project}. Con la información "
             f"recibida, puedo apoyarte con:\n{deliverable_lines}\n"
             f"{missing_line}\n"
+            f"{context_line}"
             f"{context_block}"
             f"Inversión: {budget}.\nPlazo: {deadline}.\n\n"
             f"¿Te funciona una llamada breve esta semana para ajustar los detalles?\n\n"
@@ -310,6 +427,7 @@ def mock_draft(
             f"Thank you for sharing the details of {project}. Based on what you "
             f"shared, I can help with:\n{deliverable_lines}\n"
             f"{missing_line}\n"
+            f"{context_line}"
             f"{context_block}"
             f"Investment: {budget}.\nTimeline: {deadline}.\n\n"
             f"Would a short call this week work to review the details?\n\n"
@@ -341,19 +459,22 @@ def extract(
     extra_system: str = "",
     template: dict[str, Any] | None = None,
     memories: list[dict[str, str]] | None = None,
+    context_files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if settings.mock:
-        return mock_extraction(input_text, locale, template=template)
+        return mock_extraction(
+            input_text, locale, template=template, context_files=context_files
+        )
     lang = "es" if locale.lower().startswith("es") else "en"
     system = EXTRACTION_SYSTEM[lang]
     if extra_system:
         system = f"{system}\n\n{extra_system}"
+    user = EXTRACTION_USER[lang] + "\n\nREQUEST:\n" + input_text
+    appendix = _context_appendix(context_files)
+    if appendix:
+        user += "\n\n" + appendix
     try:
-        return chat_json(
-            settings,
-            system,
-            EXTRACTION_USER[lang] + "\n\nREQUEST:\n" + input_text,
-        )
+        return chat_json(settings, system, user)
     except LLMError as exc:
         raise RuntimeError(f"Extraction failed: {exc}") from exc
 
@@ -365,21 +486,30 @@ def build_draft(
     extra_system: str = "",
     template: dict[str, Any] | None = None,
     memories: list[dict[str, str]] | None = None,
+    context_files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if settings.mock:
-        return mock_draft(extraction, locale, template=template, memories=memories)
+        return mock_draft(
+            extraction,
+            locale,
+            template=template,
+            memories=memories,
+            context_files=context_files,
+        )
     lang = "es" if locale.lower().startswith("es") else "en"
     system = DRAFT_SYSTEM[lang]
     if extra_system:
         system = f"{system}\n\n{extra_system}"
+    user = (
+        DRAFT_USER[lang]
+        + "\n\nEXTRACTION:\n"
+        + json.dumps(extraction, ensure_ascii=False)
+    )
+    appendix = _context_appendix(context_files)
+    if appendix:
+        user += "\n\n" + appendix
     try:
-        return chat_json(
-            settings,
-            system,
-            DRAFT_USER[lang]
-            + "\n\nEXTRACTION:\n"
-            + json.dumps(extraction, ensure_ascii=False),
-        )
+        return chat_json(settings, system, user)
     except LLMError as exc:
         raise RuntimeError(f"Draft failed: {exc}") from exc
 
@@ -391,6 +521,8 @@ def run_workflow(
     locale: str = "es",
     agent: dict[str, Any] | None = None,
     template: dict[str, Any] | None = None,
+    workspace_root: str = ".",
+    context_files: list[str] | None = None,
 ) -> dict[str, Any] | None:
     memories = db.list_memories()
     lang = "es" if locale.lower().startswith("es") else "en"
@@ -405,6 +537,7 @@ def run_workflow(
         )
     extra_system = "\n\n".join(part for part in context_parts if part)
 
+    gathered = gather_context(workspace_root, context_files, session_id=session_id)
     extraction = extract(
         settings,
         input_text,
@@ -412,6 +545,7 @@ def run_workflow(
         extra_system=extra_system,
         template=template,
         memories=memories,
+        context_files=gathered,
     )
     db.save_extraction(session_id, extraction)
     draft = build_draft(
@@ -421,6 +555,7 @@ def run_workflow(
         extra_system=extra_system,
         template=template,
         memories=memories,
+        context_files=gathered,
     )
     db.save_draft(session_id, draft)
     db.add_message(session_id, "assistant", "Extracción y borrador listos.", kind="system")

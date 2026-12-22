@@ -19,6 +19,9 @@ and quality tooling.
   regions, with regression tests and headless browser checks.
 - [x] Docs: changelog, status snapshot, and this roadmap (milestone 6).
 - [x] Extraction/draft evals: 16 fixtures runnable in demo mode (milestone 7).
+- [x] Workflow context files: bounded read-only workspace inputs for intake and
+  drafting, with per-file and per-run caps, traversal blocking, and per-file
+  reporting for missing paths.
 
 ## Next (v0.2)
 

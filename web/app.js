@@ -7,6 +7,7 @@ const els = {
   input: $("#input"),
   agentSelect: $("#agentSelect"),
   templateSelect: $("#templateSelect"),
+  contextFiles: $("#contextFiles"),
   sampleBtn: $("#sampleBtn"),
   runBtn: $("#runBtn"),
   formError: $("#formError"),
@@ -107,6 +108,11 @@ const I18N = {
     labelsBudget: "Presupuesto",
     labelsTone: "Tono",
     labelsTemplate: "Plantilla",
+    labelsContext: "Archivos de contexto",
+    contextFiles: "Archivos de contexto",
+    contextFilesPlaceholder: "brief.txt, notas/precios.md",
+    contextHelp:
+      "Solo lectura. Se adjuntan al borrador; si un archivo no existe, se avisa.",
     template: "Plantilla",
     memory: "Memoria",
     memoryEmpty: "Todavía no hay memorias.",
@@ -178,6 +184,11 @@ const I18N = {
     labelsBudget: "Budget",
     labelsTone: "Tone",
     labelsTemplate: "Template",
+    labelsContext: "Context files",
+    contextFiles: "Context files",
+    contextFilesPlaceholder: "brief.txt, notes/prices.md",
+    contextHelp:
+      "Read-only. Attached to the draft; a missing file is reported.",
     template: "Template",
     memory: "Memory",
     memoryEmpty: "No memories yet.",
@@ -364,6 +375,9 @@ function focusResult() {
 }
 
 function renderExtraction(extraction) {
+  const context = Array.isArray(extraction.context_files)
+    ? extraction.context_files
+    : [];
   const rows = [
     [t("labelsClient"), extraction.client_name],
     [t("labelsProject"), extraction.project],
@@ -372,6 +386,10 @@ function renderExtraction(extraction) {
     [t("labelsTone"), extraction.tone],
     [t("labelsTemplate"), extraction.template?.name || "General"],
   ];
+  if (context.length) {
+    const ok = context.filter((item) => item.ok).length;
+    rows.push([t("labelsContext"), `${ok} / ${context.length}`]);
+  }
   els.extraction.innerHTML = rows
     .map(
       ([label, value]) =>
@@ -468,6 +486,13 @@ async function createSession() {
     };
     if (hasAgentSelect) body.agent_id = els.agentSelect.value || null;
     if (hasTemplateSelect) body.template_id = els.templateSelect.value || null;
+    if (els.contextFiles) {
+      const files = els.contextFiles.value
+        .split(/[\n,]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (files.length) body.context_files = files;
+    }
     const session = await api("/api/sessions", {
       method: "POST",
       body,
