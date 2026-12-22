@@ -43,7 +43,14 @@ const els = {
   testSettings: $("#testSettings"),
   saveSettings: $("#saveSettings"),
   settingsMessage: $("#settingsMessage"),
+  agentLabel: $("#agentLabel"),
+  templateLabel: $("#templateLabel"),
+  liteNote: $("#liteNote"),
 };
+
+const hasAgentSelect = Boolean(els.agentSelect);
+const hasTemplateSelect = Boolean(els.templateSelect);
+const hasModeSelect = Boolean(els.modeSelect);
 
 const I18N = {
   es: {
@@ -100,6 +107,7 @@ const I18N = {
     labelsBudget: "Presupuesto",
     labelsTone: "Tono",
     labelsTemplate: "Plantilla",
+    template: "Plantilla",
     memory: "Memoria",
     memoryEmpty: "Todavía no hay memorias.",
     memoryKey: "Clave",
@@ -107,6 +115,13 @@ const I18N = {
     saveMemory: "Guardar",
     memorySaved: "Memoria guardada.",
     memoryDeleted: "Memoria eliminada.",
+    quickStart: "Cómo funciona",
+    quickStep1: "Pega la petición del cliente. Guia extrae cliente, proyecto, plazo y presupuesto.",
+    quickStep2: "Revisa el borrador en el paso 2. Puedes editarlo y guardar cambios.",
+    quickStep3: "Aprueba cuando estés conforme y exporta el archivo Markdown.",
+    quickNote:
+      "Modo Lite: sin gestión de agentes ni MCP. El modo se fija al arrancar con --lite.",
+    fullApp: "Abrir la app completa",
   },
   en: {
     tagline: "Guided work, without the learning curve.",
@@ -162,6 +177,7 @@ const I18N = {
     labelsBudget: "Budget",
     labelsTone: "Tone",
     labelsTemplate: "Template",
+    template: "Template",
     memory: "Memory",
     memoryEmpty: "No memories yet.",
     memoryKey: "Key",
@@ -169,6 +185,12 @@ const I18N = {
     saveMemory: "Save",
     memorySaved: "Memory saved.",
     memoryDeleted: "Memory deleted.",
+    quickStart: "How it works",
+    quickStep1: "Paste the client request. Guia extracts client, project, deadline, and budget.",
+    quickStep2: "Review the draft in step 2. You can edit it and save changes.",
+    quickStep3: "Approve when you're happy and export the Markdown file.",
+    quickNote: "Lite mode: no agent or MCP management. The mode is fixed at startup with --lite.",
+    fullApp: "Open the full app",
   },
 };
 
@@ -224,14 +246,19 @@ function applyStaticTexts() {
 }
 
 function updateModeBadge() {
-  const mode = state.settings?.mode === "lite" ? "Lite" : "Full";
+  const lite = state.settings?.mode === "lite";
+  const mode = lite ? "Lite" : "Full";
   const modeKind = state.settings?.mock ? "Demo" : "Live";
   els.modeBadge.textContent = `${mode} · ${modeKind}`;
   const agentsLink = document.querySelector(".nav-link");
-  if (agentsLink) agentsLink.style.display = mode === "lite" ? "none" : "";
+  if (agentsLink) agentsLink.style.display = lite ? "none" : "";
+  if (els.agentLabel) els.agentLabel.hidden = lite;
+  if (els.agentSelect) els.agentSelect.hidden = lite;
+  if (els.liteNote) els.liteNote.hidden = !lite;
 }
 
 async function loadAgents() {
+  if (!els.agentSelect) return;
   try {
     state.agents = await api("/api/agents");
     const current = els.agentSelect.value;
@@ -250,6 +277,7 @@ async function loadAgents() {
 }
 
 async function loadTemplates() {
+  if (!els.templateSelect) return;
   try {
     state.templates = await api("/api/templates");
     const current = els.templateSelect.value;
@@ -281,6 +309,7 @@ function renderMemories() {
 }
 
 async function loadMemories() {
+  if (!els.memoryList) return;
   try {
     state.memories = await api("/api/memories");
     renderMemories();
@@ -425,14 +454,15 @@ async function createSession() {
   els.runBtn.disabled = true;
   els.runBtn.textContent = t("creating");
   try {
+    const body = {
+      input_text: text,
+      locale: state.settings?.locale || "es",
+    };
+    if (hasAgentSelect) body.agent_id = els.agentSelect.value || null;
+    if (hasTemplateSelect) body.template_id = els.templateSelect.value || null;
     const session = await api("/api/sessions", {
       method: "POST",
-      body: {
-        input_text: text,
-        locale: state.settings?.locale || "es",
-        agent_id: els.agentSelect.value || null,
-        template_id: els.templateSelect.value || null,
-      },
+      body,
     });
     renderSession(session);
     await loadHistory();
@@ -513,7 +543,7 @@ function openSettings() {
     ? t("apiKeyPlaceholder")
     : t("apiKeyPlaceholder");
   els.localeSelect.value = state.settings?.locale || "es";
-  els.modeSelect.value = state.settings?.mode || "full";
+  if (els.modeSelect) els.modeSelect.value = state.settings?.mode || "lite";
   els.mockToggle.checked = Boolean(state.settings?.mock);
   els.settingsMessage.textContent = "";
   els.settingsModal.classList.remove("hidden");
@@ -529,7 +559,7 @@ async function saveSettings() {
     model: els.model.value.trim(),
     mock: els.mockToggle.checked,
     locale: els.localeSelect.value,
-    mode: els.modeSelect.value,
+    mode: hasModeSelect ? els.modeSelect.value : state.settings?.mode || "lite",
     api_key: els.apiKey.value.trim() || null,
   };
   try {
@@ -538,6 +568,7 @@ async function saveSettings() {
       body: payload,
     });
     updateModeBadge();
+    if (hasAgentSelect && state.settings.mode === "full") await loadAgents();
     els.settingsMessage.textContent = t("settingsSaved");
   } catch (error) {
     els.settingsMessage.textContent = error.message;
@@ -583,11 +614,13 @@ function bindEvents() {
     const button = event.target.closest(".history-item");
     if (button) loadSession(button.dataset.id);
   });
-  els.memoryForm.addEventListener("submit", saveMemory);
-  els.memoryList.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-memory-index]");
-    if (button) deleteMemory(Number(button.dataset.memoryIndex));
-  });
+  if (els.memoryForm) els.memoryForm.addEventListener("submit", saveMemory);
+  if (els.memoryList) {
+    els.memoryList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-memory-index]");
+      if (button) deleteMemory(Number(button.dataset.memoryIndex));
+    });
+  }
 }
 
 async function init() {
@@ -596,9 +629,9 @@ async function init() {
   try {
     state.settings = await api("/api/settings");
     updateModeBadge();
-    await loadAgents();
-    await loadTemplates();
-    await loadMemories();
+    if (hasAgentSelect) await loadAgents();
+    if (hasTemplateSelect) await loadTemplates();
+    if (els.memoryList) await loadMemories();
   } catch (error) {
     els.settingsMessage.textContent = error.message;
   }

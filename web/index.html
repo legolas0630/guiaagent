@@ -8,7 +8,11 @@
       name="description"
       content="Guided work, without the learning curve. Client intake, drafting, and review in one place."
     />
-    <link rel="stylesheet" href="/styles.css?v=6" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css?v=8" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -37,11 +41,11 @@
       <aside class="sidebar">
         <section class="panel composer">
           <h2 data-i18n="newWork">Nuevo trabajo</h2>
-          <label for="input" data-i18n="inputLabel">Pega la petición del cliente</label>
+          <label id="agentLabel" for="agentSelect" data-i18n="inputLabel">Pega la petición del cliente</label>
           <select id="agentSelect" aria-label="Agent">
             <option value="">General Assistant</option>
           </select>
-          <label for="templateSelect">Plantilla</label>
+          <label id="templateLabel" for="templateSelect" data-i18n="template">Plantilla</label>
           <select id="templateSelect">
             <option value="">General</option>
           </select>
@@ -67,8 +71,8 @@
           <h2>Memoria</h2>
           <div id="memoryList" class="memory-list"></div>
           <form id="memoryForm" class="memory-form">
-            <input id="memoryKey" placeholder="clave" aria-label="Memory key" required />
-            <input id="memoryValue" placeholder="valor" aria-label="Memory value" required />
+            <input id="memoryKey" placeholder="clave" aria-label="Memory key" data-i18n-placeholder="memoryKey" required />
+            <input id="memoryValue" placeholder="valor" aria-label="Memory value" data-i18n-placeholder="memoryValue" required />
             <button class="ghost" type="submit">Guardar</button>
           </form>
           <p id="memoryMessage" class="muted"></p>
@@ -186,6 +190,6 @@
       </div>
     </div>
 
-    <script src="/app.js?v=6"></script>
+    <script src="/app.js?v=8"></script>
   </body>
 </html>

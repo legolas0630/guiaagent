@@ -21,7 +21,9 @@ uv sync
 uv run guiaagent serve
 ```
 
-Lite/barebones: `uv run guiaagent serve --lite`.
+Lite/barebones: `uv run guiaagent serve --lite`, then open
+`http://127.0.0.1:8765/lite.html` for the standalone quick-start page (no agent
+or MCP UI).
 
 Open the URL it prints (usually `http://127.0.0.1:8765`).
 
@@ -88,8 +90,11 @@ update an agent that shares a slug; without it a duplicate slug is an error.
 
 **Lite mode** is the barebones path: `uv run guiaagent serve --lite` starts with
 agents and MCP hidden and the API rejecting agent/MCP management. It is aimed at
-users who want the core guided workflow with less machinery. Full mode is the
-default and is where agents, tool loops, and MCP live.
+users who want the core guided workflow with less machinery. The standalone page
+at `/lite.html` adds a short "How it works" quick start and keeps only the
+template picker; the main page hides the agent selector when the server is in
+Lite mode. Memories and templates work in both modes. Full mode is the default
+and is where agents, tool loops, and MCP live.
 
 ## Templates and memory
 
