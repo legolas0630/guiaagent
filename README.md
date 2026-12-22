@@ -182,6 +182,12 @@ FastAPI API
 - Spanish-first tuning, then Portuguese/English expansions.
 - A real desktop shell with offline mode and local model support.
 
+## Docs and changelog
+
+- [CHANGELOG.md](CHANGELOG.md) — what changed, grouped by milestone.
+- [docs/status.md](docs/status.md) — current snapshot, how to verify it, known gaps.
+- [docs/roadmap.md](docs/roadmap.md) — roadmap by horizon and a milestone ledger.
+
 ## License
 
 MIT. See `LICENSE`.
