@@ -111,35 +111,92 @@ def _find_deliverables(text: str, locale: str) -> list[str]:
     return found[:3] or (["Servicio acordado"] if es else ["Agreed service"])
 
 
-def _find_budget(text: str) -> str:
+def _find_budget(text: str, locale: str = "es") -> str:
+    placeholder = "Por confirmar" if locale.lower().startswith("es") else "TBD"
     patterns = [
-        r"\$\s?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:\s*(?:mxn|mexicanos?|usd|dólares?|pesos))?",
-        r"\b\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:mxn|mexicanos?|usd|dólares?|pesos)\b",
+        r"\$\s?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:\s*(?:mxn|mexicanos?|usd|d[óo]lares?|pesos))?",
+        r"\b\d{1,3}(?:,\d{3})*(?:\.\d+)?\s*(?:mxn|mexicanos?|usd|d[óo]lares?|pesos)\b",
     ]
     for pattern in patterns:
         match = re.search(pattern, text, re.I)
         if match:
             return match.group(0).strip()
     if re.search(r"\bpresupuesto\b|\bbudget\b", text, re.I):
-        return "Por confirmar"
-    return "Por confirmar"
+        return placeholder
+    return placeholder
 
 
-def _find_deadline(text: str) -> str:
+def _find_deadline(text: str, locale: str = "es") -> str:
+    placeholder = "Por confirmar" if locale.lower().startswith("es") else "TBD"
     months_es = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre"
     months_en = "january|february|march|april|may|june|july|august|september|october|november|december"
     patterns = [
         rf"(?:la\s+)?semana\s+del\s+\d{{1,2}}\s+de\s+(?:{months_es})",
         rf"\d{{1,2}}\s+de\s+(?:{months_es})(?:\s+de\s+\d{{4}})?",
-        rf"\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}",
+        r"\d{1,2}[/-]\d{1,2}[/-]\d{2,4}",
         rf"(?:by\s+)?(?:{months_en})\s+\d{{1,2}}(?:,?\s+\d{{4}})?",
         r"\b(?:next\s+week|this\s+week|manana|tomorrow)\b",
     ]
+    weekdays_es = "lunes|martes|mi[ée]rcoles|jueves|viernes|s[áa]bado|domingo"
+    weekdays_en = "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+    patterns.extend(
+        [
+            rf"\b(?:el\s+)?(?:{weekdays_es})\b",
+            rf"\b(?:{weekdays_en})\b",
+        ]
+    )
     for pattern in patterns:
         match = re.search(pattern, text, re.I)
         if match:
             return match.group(0).strip()
-    return "Por confirmar"
+    return placeholder
+
+
+_PROJECT_CUE_PATTERNS = {
+    "es": (
+        r"\b(?:el|la)?\s*presupuesto\b",
+        r"\b(?:para|para el|para la)\s+(?:la\s+)?semana\b",
+        r"\bfecha\s+(?:de\s+)?l[íi]mite\b",
+        r"\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b",
+    ),
+    "en": (
+        r"\bbudget\b",
+        r"\b(?:delivered|ready|launch(?:ed)?|live|due)\s+by\b",
+        r"\bby\s+(?:january|february|march|april|may|june|july|august|september|october|november|december|next\s+week|this\s+week|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    ),
+}
+
+
+def _project_scope(text: str, locale: str) -> str:
+    """Keep the first scope sentence and drop logistics attached to it.
+
+    Budget, deadlines and follow-up questions belong in their own fields, so
+    they should not leak into the project description or the draft's opening.
+    """
+
+    es = locale.lower().startswith("es")
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+    candidate = sentences[0] if sentences else text.strip()
+    cut = len(candidate)
+    for pattern in _PROJECT_CUE_PATTERNS["es" if es else "en"]:
+        match = re.search(pattern, candidate, re.I)
+        if match and match.start() < cut:
+            cut = match.start()
+    if cut < len(candidate):
+        candidate = candidate[:cut]
+    candidate = re.sub(r"[,;:]\s*(?:con|with|y|and)\s*$", "", candidate, flags=re.I)
+    candidate = re.sub(
+        r"^\s*(?:necesito|requiero|quiero|me gust[áa]ría|busco|need\w*|want\w*)\s+",
+        "",
+        candidate,
+        flags=re.I,
+    )
+    candidate = candidate.strip(" .,;:-")
+    if not candidate:
+        candidate = text.strip().splitlines()[0].strip(" .,;:-")
+    if len(candidate) > 220:
+        candidate = candidate[:217].rsplit(" ", 1)[0] + "…"
+    return candidate[:1].upper() + candidate[1:]
 
 
 def mock_extraction(
@@ -149,33 +206,24 @@ def mock_extraction(
 ) -> dict[str, Any]:
     es = locale.lower().startswith("es")
     text = input_text.strip()
-    project = re.sub(
-        r"^\s*(necesito|requiero|quiero|me gustaría|busco|need\w*|want\w*)\s+",
-        "",
-        text,
-        flags=re.I,
-    )
-    project = project.splitlines()[0].strip()
-    if len(project) > 120:
-        project = re.split(r",\s*con\b|\s+con\s+", project, maxsplit=1)[0]
-    if len(project) > 180:
-        project = project[:177].rsplit(" ", 1)[0] + "…"
+    project = _project_scope(text, locale)
     if not project:
         project = "Servicio nuevo" if es else "New service"
     project = project[:1].upper() + project[1:]
 
     deliverables = _find_deliverables(text, locale)
-    budget = _find_budget(text)
-    deadline = _find_deadline(text)
+    budget = _find_budget(text, locale)
+    deadline = _find_deadline(text, locale)
     missing: list[str] = []
     if "Por confirmar" in budget or "TBD" in budget:
         missing.append("presupuesto" if es else "budget")
     if "Por confirmar" in deadline or "TBD" in deadline:
         missing.append("fecha límite" if es else "deadline")
 
-    summary = (
-        f"{project}. Entregas: {', '.join(deliverables)}."
-    )
+    if es:
+        summary = f"{project}. Entregas: {', '.join(deliverables)}."
+    else:
+        summary = f"{project}. Deliverables: {', '.join(deliverables)}."
     requirements: list[str] = []
     keywords = ["necesito", "requiero", "quiero", "con "] if es else ["need", "want", "require", "with "]
     for line in text.splitlines():

@@ -36,6 +36,7 @@ the repo or in the database.
 ```bash
 uv sync --extra dev
 uv run guiaagent selftest
+uv run guiaagent evals
 uv run guiaagent run "Necesito una landing page para mi estudio."
 uv run pytest -q
 ```

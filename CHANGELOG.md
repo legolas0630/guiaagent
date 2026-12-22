@@ -7,6 +7,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Added
+
+- `guiaagent evals`: 16 extraction/drafting fixtures that run in demo mode with
+  no API key and no network. They cover bilingual extraction (budgets, deadlines,
+  weekdays, numeric dates, multi-line requirements), missing-info false
+  positives, templates, memories, and draft checks for facts, CTA, tone, length,
+  and no invented amounts. The command exits nonzero on failure and supports
+  `--json` for machine-readable output.
+- Demo-mode fixes exposed by the fixtures: English now uses `TBD` instead of
+  Spanish `Por confirmar` for missing budget/deadline; project descriptions no
+  longer leak budget/deadline sentences or follow-up questions; summaries are
+  localized (`Entregas` vs `Deliverables`); weekday deadlines such as "Friday"
+  are recognized.
+
+### Verified
+
+- `uv run pytest -q`: 39 passed, including `tests/test_evals.py`.
+- `uv run guiaagent evals`: 16/16 fixtures pass, exit code 0.
+- `uv run python -m compileall -q guiaagent tests`: clean.
+- `git diff --check`: clean.
+
 ## 0.1.0 — initial harness slice
 
 ### Added

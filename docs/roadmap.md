@@ -16,21 +16,19 @@ and quality tooling.
 - [x] Lite mode plus a standalone quick-start page.
 - [x] Wheel packaging that includes the web UI and a Windows launcher.
 - [x] Keyboard/responsive accessibility pass and its regression tests.
-- [ ] Docs: changelog, status snapshot, this roadmap (milestone 6).
+- [x] Docs: changelog, status snapshot, and this roadmap (milestone 6).
+- [x] Extraction/draft evals: 16 fixtures runnable in demo mode (milestone 7).
 
 ## Next (v0.2)
 
-1. **Extraction and drafting evals.** A small fixture set with expected fields
-   and tone checks, runnable in demo mode. This is the first step that measures
-   product quality instead of only wiring.
-2. **Real-provider end-to-end check.** Manual and scripted run against a live
+1. **Real-provider end-to-end check.** Manual and scripted run against a live
    OpenAI-compatible endpoint, including failure and timeout paths, so the
    provider adapter claim is backed by execution.
-3. **Better approval UX.** Diff preview for writes, per-file or per-tool
+2. **Better approval UX.** Diff preview for writes, per-file or per-tool
    granularity, and an audit view that explains what was approved.
-4. **More workflows.** Scoping, quote comparison, follow-up sequences, and
+3. **More workflows.** Scoping, quote comparison, follow-up sequences, and
    project notes built on the same extract/draft/review loop.
-5. **Memory that is editable and explainable.** Client and preference memories
+4. **Memory that is editable and explainable.** Client and preference memories
    with recall and correction, not just inclusion in a prompt.
 
 ## Later (v0.3+)
@@ -59,7 +57,8 @@ and quality tooling.
 | 3 | Lite mode polish: standalone page, quick start, hidden agent/MCP UI | Done | `web/lite.html`, `web/app.js`, `tests/test_lite_mode.py` |
 | 4 | Packaging and Windows: wheel bundling, `start.bat`, launch checks | Done | `pyproject.toml`, `start.bat`, `tests/test_packaging.py` |
 | 5 | UI accessibility/responsive pass on workflow and agents pages | Done | `web/modal.js`, `web/styles.css`, `tests/test_web_ui.py` |
-| 6 | Docs/roadmap/status and a concise CHANGELOG | This run | `CHANGELOG.md`, `docs/status.md`, `docs/roadmap.md` |
+| 6 | Docs/roadmap/status and a concise CHANGELOG | Done | `CHANGELOG.md`, `docs/status.md`, `docs/roadmap.md` |
+| 7 | Extraction/draft eval fixtures runnable in demo mode, with demo fixes they exposed | Done | `guiaagent/evals.py`, `guiaagent/workflow.py`, `guiaagent/cli.py`, `tests/test_evals.py` |
 
 ## How to check a milestone
 

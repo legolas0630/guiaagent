@@ -15,6 +15,7 @@ import uvicorn
 from . import db
 from .api import app
 from .config import load_settings, public_settings, save_settings
+from .evals import run_evals
 from .workflow import run_workflow
 
 
@@ -73,6 +74,22 @@ def _selftest(_: argparse.Namespace) -> None:
                 os.environ["GUIAAGENT_HOME"] = old_home
 
 
+def _evals(args: argparse.Namespace) -> int:
+    report = run_evals()
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        for case in report["cases"]:
+            print(f"[{'ok' if case['status'] == 'pass' else 'FAIL'}] {case['id']}")
+            for failure in case["failures"]:
+                print(f"  - {failure}")
+        print("")
+        print(
+            f"{report['passed']}/{report['total']} extraction/draft fixtures passed in demo mode."
+        )
+    return 0 if report["failed"] == 0 else 1
+
+
 def _config(_: argparse.Namespace) -> None:
     print(json.dumps(public_settings(load_settings()), ensure_ascii=False, indent=2))
 
@@ -96,6 +113,13 @@ def build_parser() -> argparse.ArgumentParser:
     test = sub.add_parser("selftest", help="Run the mock workflow end to end.")
     test.set_defaults(func=_selftest)
 
+    evals = sub.add_parser(
+        "evals",
+        help="Run extraction/draft fixtures in demo mode (no key, no network).",
+    )
+    evals.add_argument("--json", action="store_true", help="Print a machine-readable report.")
+    evals.set_defaults(func=_evals)
+
     config = sub.add_parser("config", help="Show sanitized local settings.")
     config.set_defaults(func=_config)
 
@@ -104,7 +128,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
-    args.func(args)
+    raise SystemExit(args.func(args) or 0)
 
 
 if __name__ == "__main__":

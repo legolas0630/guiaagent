@@ -16,6 +16,7 @@ tree on `main`, not a plan.
 | Templates and local memory | Working |
 | Per-agent run history | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
+| Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
 | Agent/MCP UI hidden in Lite mode; API rejects management | Working |
 | MCP stdio and HTTP | Implemented and tested with a local fake server |
 | Packaging (wheel bundles `web/`) and Windows `start.bat` | Implemented, covered by packaging/launch tests |
@@ -23,7 +24,8 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **35 passed**.
+- `uv run pytest -q`: **39 passed**.
+- `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.
 - Tree clean and `main` in sync with `origin/main` after each committed change.
@@ -36,6 +38,7 @@ tree on `main`, not a plan.
 cd guiaagent
 uv sync
 uv run pytest -q
+uv run guiaagent evals
 uv run guiaagent selftest
 uv run guiaagent serve --lite   # then open /lite.html
 ```
@@ -48,8 +51,8 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 - **Real-provider path is untested end to end.** Unit tests mock the LLM client.
   A manual run with a live key is still needed before claiming the provider
   adapter works in practice.
-- **No extraction/draft quality evals.** There is no fixture set measuring
-  accuracy, tone, or false-positive missing fields.
+- **No demo-mode evals for the agent tool loop.** Evals cover extraction and
+  drafting only; tool-loop behavior is covered by unit tests with a fake model.
 - **No desktop shell.** The web UI is served over loopback and is deliberately
   shell-agnostic; Tauri/Electron packaging is future work.
 - **Single-user, local-only.** No auth, no multi-tenant data, no remote sync.
@@ -59,7 +62,8 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 
 ## Next
 
-Milestone 6 (this run) adds the changelog and this status/roadmap pair. After
-that, the highest-value next step is a small eval fixture set for extraction
-and drafting, since it is the only gap that can change product quality rather
-than only packaging or docs.
+Milestone 6 (this run) adds the changelog and this status/roadmap pair. Milestone
+7 adds 16 extraction/draft fixtures runnable in demo mode. After that, the
+highest-value next step is a real-provider end-to-end check, since it is the
+only remaining gap that can change product behavior rather than only packaging,
+docs, or demo-path quality.
