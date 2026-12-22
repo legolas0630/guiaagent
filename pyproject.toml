@@ -25,6 +25,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["guiaagent"]
+# Ship the static UI inside the package so `guiaagent serve` works from an
+# installed wheel, not just from a source checkout.
+force-include = { "web" = "guiaagent/web" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -28,7 +28,26 @@ from .runner import run_agent as run_agent_loop
 from .templates import get_template, list_templates
 from .workflow import run_workflow
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+def _web_dir() -> Path:
+    """Locate the static web assets.
+
+    Source runs keep them next to the package (``<repo>/web``); an installed
+    wheel ships them inside the package (``guiaagent/web``).
+    """
+
+    packaged = Path(__file__).resolve().parent / "web"
+    if (packaged / "index.html").is_file():
+        return packaged
+    source = Path(__file__).resolve().parent.parent / "web"
+    if (source / "index.html").is_file():
+        return source
+    raise RuntimeError(
+        "Web assets not found. Run from a source checkout or install the "
+        "packaged wheel (`pip install guiaagent`), which bundles the UI."
+    )
+
+
+WEB_DIR = _web_dir()
 
 
 @asynccontextmanager

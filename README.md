@@ -40,6 +40,34 @@ uv run guiaagent run "Necesito una landing page para mi estudio."
 uv run pytest -q
 ```
 
+## Packaging and Windows
+
+The web UI is bundled inside the wheel, so an installed package works without
+a source checkout:
+
+```bat
+uv build
+pip install dist\guiaagent-0.1.0-py3-none-any.whl
+guiaagent serve
+```
+
+`start.bat` is the Windows launcher: it uses `uv run` when uv is available and
+falls back to an installed `guiaagent` command, and `start.bat lite` starts the
+barebones workflow. If neither is present it prints the install step instead of
+failing silently. The launcher also refuses to run when `web\index.html` is
+missing, rather than starting a server with no interface.
+
+Data stays local: `%USERPROFILE%\.guiaagent` by default, or a portable folder
+when `GUIAAGENT_HOME` is set. The console entry point is `guiaagent`; the server
+binds to `127.0.0.1:8765` and opens the default browser
+(`--no-browser` to suppress that, `--port` to change).
+
+Desktop wrappers: the app is a static web UI talking to a local FastAPI server
+on loopback, so a Tauri/Electron shell can spawn `guiaagent serve --no-browser`,
+load the printed URL, and own the window and updates. Shipping the packaged
+wheel (with `web/` included) is the prerequisite; the shell itself is still
+future work.
+
 ## What it does
 
 1. **Capture** — paste a brief, email, or message. The harness stores the raw
@@ -146,7 +174,7 @@ FastAPI API
 
 ## Roadmap
 
-- Tauri/Electron desktop packaging and auto-updates.
+- Tauri/Electron desktop shell that wraps the packaged wheel (auto-updates still to come).
 - More workflows: scoping, quote comparison, follow-up sequences, project notes.
 - Memory for clients and preferences, with editable recall.
 - Approval-gated file/shell tools with diffs and audit logs.
