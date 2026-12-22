@@ -4,7 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GuiaAgent · Agents</title>
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css?v=9" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -12,6 +16,8 @@
       <div class="orb orb-two"></div>
       <div class="grain"></div>
     </div>
+
+    <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="topbar">
       <a class="brand" href="/">
@@ -22,12 +28,12 @@
         </span>
       </a>
       <div class="top-actions">
-        <span id="modeBadge" class="badge">Full</span>
+        <span id="modeBadge" class="badge" aria-live="polite">Full</span>
         <a class="ghost nav-link" href="/">Workflow</a>
       </div>
     </header>
 
-    <main class="agents-page">
+    <main class="agents-page" id="main">
       <div id="liteBanner" class="lite-banner hidden">
         Lite mode is active. Agents and MCP are disabled. Open the workflow and switch to
         Full mode in Settings to use them.
@@ -49,7 +55,7 @@
           <input id="importFile" type="file" accept="application/json,.json" class="hidden" />
           <button id="newAgentBtn" class="primary" type="button">New agent</button>
         </div>
-        <p id="importMessage" class="muted"></p>
+        <p id="importMessage" class="muted" aria-live="polite"></p>
       </div>
 
       <div id="agentGrid" class="agent-grid"></div>
@@ -75,7 +81,7 @@
             <button class="ghost" type="button" id="clearMcp">Clear</button>
             <button class="primary" type="submit">Add MCP server</button>
           </div>
-          <p id="mcpMessage" class="muted"></p>
+          <p id="mcpMessage" class="muted" aria-live="polite"></p>
         </form>
       </details>
     </main>
@@ -109,7 +115,7 @@
             <button class="ghost" type="button" id="cancelAgent">Cancel</button>
             <button class="primary" type="submit">Save agent</button>
           </div>
-          <p id="agentMessage" class="muted"></p>
+          <p id="agentMessage" class="muted" aria-live="polite"></p>
         </form>
       </div>
     </div>
@@ -132,7 +138,7 @@
             <button class="primary" type="submit">Run agent</button>
           </div>
         </form>
-        <p id="runMessage" class="muted"></p>
+        <p id="runMessage" class="muted" aria-live="polite"></p>
         <div class="history-head">
           <h3>Past runs</h3>
           <button class="ghost" type="button" id="refreshHistory">Refresh</button>
@@ -142,6 +148,7 @@
       </div>
     </div>
 
-    <script src="/agents.js?v=6"></script>
+    <script src="/modal.js?v=1"></script>
+    <script src="/agents.js?v=7"></script>
   </body>
 </html>

@@ -189,11 +189,11 @@ function openAgentModal(agent = null) {
     box.checked = selected.has(box.value);
   });
   els.agentMessage.textContent = "";
-  els.agentModal.classList.remove("hidden");
+  GuiaModal.open(els.agentModal);
 }
 
 function closeAgentModal() {
-  els.agentModal.classList.add("hidden");
+  GuiaModal.close(els.agentModal);
 }
 
 async function saveAgent(event) {
@@ -302,11 +302,11 @@ function openRunModal(agentId) {
   els.runMessage.textContent = "";
   els.runHistory.innerHTML = "";
   loadRunHistory(agent.id);
-  els.runModal.classList.remove("hidden");
+  GuiaModal.open(els.runModal);
 }
 
 function closeRunModal() {
-  els.runModal.classList.add("hidden");
+  GuiaModal.close(els.runModal);
 }
 
 function renderTranscript(data) {

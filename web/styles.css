@@ -585,6 +585,17 @@ button:disabled {
   display: none !important;
 }
 
+.layout > *,
+.sidebar > *,
+.step > *,
+.step-body,
+.result,
+.panel,
+.history-item,
+.agent-card {
+  min-width: 0;
+}
+
 .history {
   display: grid;
   gap: 8px;
@@ -630,11 +641,12 @@ button:disabled {
   padding: 22px;
   background: rgba(20, 20, 19, 0.45);
   backdrop-filter: blur(4px);
+  overflow-y: auto;
 }
 
 .modal-card {
   width: min(560px, 100%);
-  max-height: 90vh;
+  max-height: calc(100vh - 44px);
   overflow: auto;
   background: var(--paper-bright);
   border: 1px solid var(--line);
@@ -664,6 +676,47 @@ button:disabled {
 
 .modal-card .row {
   margin-top: 20px;
+}
+
+.skip-link {
+  position: absolute;
+  top: -80px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 140ms ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 16px;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media (max-width: 940px) {
@@ -978,6 +1031,52 @@ button:disabled {
 @media (max-width: 560px) {
   .brand-text small {
     display: none;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    padding: 14px 16px 10px;
+  }
+
+  .top-actions {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .agents-page {
+    padding: 18px 16px 48px;
+  }
+
+  .modal {
+    padding: 14px;
+  }
+
+  .modal-card {
+    max-height: calc(100vh - 28px);
+    padding: 18px;
+  }
+
+  .result .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result .row button {
+    width: 100%;
+  }
+
+  .result .row .primary {
+    grid-column: 1 / -1;
+  }
+
+  .agent-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .run-history {
+    max-height: 180px;
   }
 
   .result-head {

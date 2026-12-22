@@ -546,11 +546,11 @@ function openSettings() {
   if (els.modeSelect) els.modeSelect.value = state.settings?.mode || "lite";
   els.mockToggle.checked = Boolean(state.settings?.mock);
   els.settingsMessage.textContent = "";
-  els.settingsModal.classList.remove("hidden");
+  GuiaModal.open(els.settingsModal);
 }
 
 function closeSettings() {
-  els.settingsModal.classList.add("hidden");
+  GuiaModal.close(els.settingsModal);
 }
 
 async function saveSettings() {
