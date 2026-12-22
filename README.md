@@ -69,7 +69,8 @@ servers.
 Agent runs use a real tool loop: the model can request tools, the harness
 executes them under the workspace boundary, and the transcript and tool calls
 are persisted. Writes are side-effecting and require an explicit `allow_writes`
-consent in the run dialog.
+consent in the run dialog. Past runs are kept per agent and can be reopened
+from the Run dialog.
 
 MCP support includes local stdio servers and HTTP MCP endpoints. Add and test a
 server on the Agents page, then attach it to an agent. The client initializes,

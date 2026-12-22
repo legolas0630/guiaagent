@@ -137,3 +137,24 @@ def test_mcp_server_crud(client):
     assert server["id"]
     assert any(item["id"] == server["id"] for item in client.get("/api/mcp/servers").json())
     assert client.delete(f"/api/mcp/servers/{server['id']}").status_code == 200
+
+
+def test_agent_run_endpoint_is_wired(client):
+    agent = next(
+        item
+        for item in client.get("/api/agents").json()
+        if item["slug"] == "orchestrator"
+    )
+    response = client.post(
+        f"/api/agents/{agent['id']}/run",
+        json={
+            "message": "Smoke test",
+            "workspace_root": ".",
+            "allow_writes": False,
+        },
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["transcript"]
+    assert data["status"] in {"completed", "max_steps", "error"}
+    assert client.get(f"/api/agents/{agent['id']}/runs").json()

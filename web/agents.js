@@ -37,10 +37,13 @@ const els = {
   closeRunModal: $("#closeRunModal"),
   cancelRun: $("#cancelRun"),
   runTranscript: $("#runTranscript"),
+  refreshHistory: $("#refreshHistory"),
+  runHistory: $("#runHistory"),
 };
 
 let agents = [];
 let mcpServers = [];
+let lastRuns = [];
 let settings = { mode: "full" };
 
 function escapeHtml(value) {
@@ -238,6 +241,8 @@ function openRunModal(agentId) {
   els.runAllowWrites.checked = false;
   els.runTranscript.textContent = "";
   els.runMessage.textContent = "";
+  els.runHistory.innerHTML = "";
+  loadRunHistory(agent.id);
   els.runModal.classList.remove("hidden");
 }
 
@@ -246,8 +251,12 @@ function closeRunModal() {
 }
 
 function renderTranscript(data) {
+  els.runTranscript.textContent = formatTranscript(data.transcript) || "No transcript.";
+}
+
+function formatTranscript(transcript) {
   const lines = [];
-  for (const item of data.transcript || []) {
+  for (const item of transcript || []) {
     if (item.role === "tool") {
       lines.push(`[tool] ${item.content || ""}`);
     } else if (item.role === "assistant" && item.tool_calls?.length) {
@@ -259,7 +268,36 @@ function renderTranscript(data) {
       lines.push(`[${item.role}] ${item.content || ""}`);
     }
   }
-  els.runTranscript.textContent = lines.join("\n") || "No transcript.";
+  return lines.join("\n");
+}
+
+async function loadRunHistory(agentId) {
+  lastRuns = [];
+  els.runHistory.innerHTML = '<p class="muted">Loading past runs…</p>';
+  try {
+    const runs = await api(`/api/agents/${agentId}/runs`);
+    lastRuns = runs;
+    if (!runs.length) {
+      els.runHistory.innerHTML = '<p class="muted">No past runs for this agent.</p>';
+      return;
+    }
+    els.runHistory.innerHTML = runs
+      .map(
+        (run) => `
+          <button class="run-row" type="button" data-history="${escapeHtml(run.id)}">
+            <span>${escapeHtml(run.message || "")}</span>
+            <strong>${escapeHtml(run.status || "")} · ${escapeHtml(run.created_at || "")}</strong>
+          </button>`,
+      )
+      .join("");
+  } catch (error) {
+    els.runHistory.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function showRunTranscript(run) {
+  els.runMessage.textContent = `Past run · ${run.status || ""} · ${run.created_at || ""}`;
+  els.runTranscript.textContent = formatTranscript(run.transcript) || "No transcript.";
 }
 
 async function submitRun(event) {
@@ -351,6 +389,13 @@ function bindEvents() {
     if (del) deleteAgent(del.dataset.delete);
   });
   els.runForm.addEventListener("submit", submitRun);
+  els.refreshHistory.addEventListener("click", () => loadRunHistory(els.runAgentId.value));
+  els.runHistory.addEventListener("click", (event) => {
+    const row = event.target.closest("[data-history]");
+    if (!row) return;
+    const run = lastRuns.find((item) => item.id === row.dataset.history);
+    if (run) showRunTranscript(run);
+  });
   els.closeRunModal.addEventListener("click", closeRunModal);
   els.cancelRun.addEventListener("click", closeRunModal);
   els.mcpForm.addEventListener("submit", saveMcp);

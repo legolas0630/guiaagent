@@ -17,7 +17,7 @@ from .agents import ensure_presets, require_agent
 from .config import get_api_key, load_settings, public_settings, save_settings, set_api_key
 from .llm import LLMError, chat
 from .mcp import MCPError, connect_and_list_tools
-from .runner import run_agent
+from .runner import run_agent as run_agent_loop
 from .workflow import run_workflow
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -278,7 +278,7 @@ def run_agent(agent_id: str, payload: AgentRunIn) -> dict[str, Any]:
     settings = load_settings()
     if agent.get("model"):
         settings.model = agent["model"]
-    return run_agent(
+    return run_agent_loop(
         settings,
         agent,
         payload.message,

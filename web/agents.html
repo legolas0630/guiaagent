@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GuiaAgent · Agents</title>
-    <link rel="stylesheet" href="/styles.css?v=4" />
+    <link rel="stylesheet" href="/styles.css?v=5" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -127,10 +127,15 @@
           </div>
         </form>
         <p id="runMessage" class="muted"></p>
+        <div class="history-head">
+          <h3>Past runs</h3>
+          <button class="ghost" type="button" id="refreshHistory">Refresh</button>
+        </div>
+        <div id="runHistory" class="run-history"></div>
         <pre id="runTranscript" class="transcript"></pre>
       </div>
     </div>
 
-    <script src="/agents.js?v=4"></script>
+    <script src="/agents.js?v=5"></script>
   </body>
 </html>
