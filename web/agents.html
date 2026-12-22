@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GuiaAgent · Agents</title>
+    <link rel="stylesheet" href="/styles.css?v=4" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <div class="orb orb-one"></div>
+      <div class="orb orb-two"></div>
+      <div class="grain"></div>
+    </div>
+
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span class="brand-text">
+          <strong>GuiaAgent</strong>
+          <small>Agents, tools, and MCP</small>
+        </span>
+      </a>
+      <div class="top-actions">
+        <span id="modeBadge" class="badge">Full</span>
+        <a class="ghost nav-link" href="/">Workflow</a>
+      </div>
+    </header>
+
+    <main class="agents-page">
+      <div id="liteBanner" class="lite-banner hidden">
+        Lite mode is active. Agents and MCP are disabled. Open the workflow and switch to
+        Full mode in Settings to use them.
+      </div>
+
+      <div class="view-head">
+        <div>
+          <span class="eyebrow">Agents</span>
+          <h1>Pick a specialist or create your own.</h1>
+          <p>
+            Presets include the orchestrator, engineer, reviewer, QA, security, UI, research,
+            data, docs, release, and project-specific agents. Custom agents can use tools and
+            MCP servers.
+          </p>
+        </div>
+        <button id="newAgentBtn" class="primary" type="button">New agent</button>
+      </div>
+
+      <div id="agentGrid" class="agent-grid"></div>
+
+      <details class="mcp-admin">
+        <summary>MCP servers</summary>
+        <p class="muted">
+          Add a local stdio command or an HTTP MCP endpoint. Test it before attaching it to an agent.
+        </p>
+        <div id="mcpList" class="mcp-list"></div>
+        <form id="mcpForm" class="stack-form">
+          <label>Name <input id="mcpName" required placeholder="Filesystem" /></label>
+          <div class="two-col">
+            <label>Command <input id="mcpCommand" placeholder="npx" /></label>
+            <label>Args (one per line) <textarea id="mcpArgs" rows="3" placeholder="-y\n@modelcontextprotocol/server-filesystem"></textarea></label>
+          </div>
+          <div class="two-col">
+            <label>URL (optional, HTTP MCP) <input id="mcpUrl" placeholder="https://..." /></label>
+            <label>Enabled <input id="mcpEnabled" type="checkbox" checked /></label>
+          </div>
+          <label>Environment (JSON, optional) <textarea id="mcpEnv" rows="2" placeholder="{&quot;API_KEY&quot;: &quot;...&quot;}"></textarea></label>
+          <div class="row">
+            <button class="ghost" type="button" id="clearMcp">Clear</button>
+            <button class="primary" type="submit">Add MCP server</button>
+          </div>
+          <p id="mcpMessage" class="muted"></p>
+        </form>
+      </details>
+    </main>
+
+    <div id="agentModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="agentModalTitle">New agent</h2>
+          <button class="ghost" type="button" id="closeAgentModal">Close</button>
+        </div>
+        <form id="agentForm" class="stack-form">
+          <input type="hidden" id="agentId" />
+          <label>Name <input id="agentName" required placeholder="Research Editor" /></label>
+          <label>Description <input id="agentDescription" placeholder="What this agent is good at" /></label>
+          <label>System prompt <textarea id="agentPrompt" rows="5" placeholder="You are..."></textarea></label>
+          <div class="two-col">
+            <label>Model (optional) <input id="agentModel" placeholder="Leave blank for default" /></label>
+            <label>Tools</label>
+          </div>
+          <fieldset class="checkbox-grid">
+            <legend>Tools</legend>
+            <label><input type="checkbox" value="guia_read_file" /> Read file</label>
+            <label><input type="checkbox" value="guia_list_files" /> List files</label>
+            <label><input type="checkbox" value="guia_write_file" /> Write file (approval-gated)</label>
+          </fieldset>
+          <fieldset>
+            <legend>MCP servers</legend>
+            <div id="agentMcpOptions" class="checkbox-grid"></div>
+          </fieldset>
+          <div class="row">
+            <button class="ghost" type="button" id="cancelAgent">Cancel</button>
+            <button class="primary" type="submit">Save agent</button>
+          </div>
+          <p id="agentMessage" class="muted"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="runModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="runModalTitle">
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h2 id="runModalTitle">Run agent</h2>
+          <button class="ghost" type="button" id="closeRunModal">Close</button>
+        </div>
+        <form id="runForm" class="stack-form">
+          <input type="hidden" id="runAgentId" />
+          <label>Message <textarea id="runMessage" rows="4" required placeholder="What should this agent do?"></textarea></label>
+          <div class="two-col">
+            <label>Workspace root <input id="runWorkspace" placeholder="C:\\Users\\legol" /></label>
+            <label><input id="runAllowWrites" type="checkbox" /> Allow side-effecting tools (writes)</label>
+          </div>
+          <div class="row">
+            <button class="ghost" type="button" id="cancelRun">Cancel</button>
+            <button class="primary" type="submit">Run agent</button>
+          </div>
+        </form>
+        <p id="runMessage" class="muted"></p>
+        <pre id="runTranscript" class="transcript"></pre>
+      </div>
+    </div>
+
+    <script src="/agents.js?v=4"></script>
+  </body>
+</html>

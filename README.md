@@ -21,6 +21,8 @@ uv sync
 uv run guiaagent serve
 ```
 
+Lite/barebones: `uv run guiaagent serve --lite`.
+
 Open the URL it prints (usually `http://127.0.0.1:8765`).
 
 The app starts in **Demo mode**: it uses deterministic mock extraction and draft
@@ -52,6 +54,31 @@ uv run pytest -q
 The harness is deliberately read-only in the UI. There are no email, WhatsApp,
 CRM, payment, or calendar actions in v1. That is the approval boundary: side
 effects are gated, visible, and human-driven.
+
+## Agents, MCP, and Lite
+
+The harness ships with 25 presets, including Orchestrator, Implementation
+Engineer, Quality Reviewer, QA Agent, Security Agent, UI Agent, Product/UX,
+Research Analyst, Data Agent, Docs Agent, Localization Agent, Performance
+Agent, Release Ops, Admin Agent, API Integrations, User Dashboard, Debugger,
+and project-specific agents for Aztli, CarlosCrucesMusic, CualliMovil,
+InstaCarrito, Más Amor, Taquería Los Pastorcitos, and XiwaMe. Open **Agents** to
+run one or create a custom agent with a system prompt, model, tools, and MCP
+servers.
+
+Agent runs use a real tool loop: the model can request tools, the harness
+executes them under the workspace boundary, and the transcript and tool calls
+are persisted. Writes are side-effecting and require an explicit `allow_writes`
+consent in the run dialog.
+
+MCP support includes local stdio servers and HTTP MCP endpoints. Add and test a
+server on the Agents page, then attach it to an agent. The client initializes,
+lists tools, and calls tools over the MCP protocol.
+
+**Lite mode** is the barebones path: `uv run guiaagent serve --lite` starts with
+agents and MCP hidden and the API rejecting agent/MCP management. It is aimed at
+users who want the core guided workflow with less machinery. Full mode is the
+default and is where agents, tool loops, and MCP live.
 
 ## Architecture
 

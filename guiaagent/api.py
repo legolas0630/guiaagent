@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -12,8 +13,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import db
+from .agents import ensure_presets, require_agent
 from .config import get_api_key, load_settings, public_settings, save_settings, set_api_key
 from .llm import LLMError, chat
+from .mcp import MCPError, connect_and_list_tools
+from .runner import run_agent
 from .workflow import run_workflow
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -22,6 +26,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.init_db()
+    ensure_presets()
     yield
 
 
@@ -33,12 +38,39 @@ class SettingsIn(BaseModel):
     model: str
     mock: bool
     locale: str
+    mode: str = "full"
     api_key: str | None = None
 
 
 class CreateSessionIn(BaseModel):
     input_text: str
     locale: str = "es"
+    agent_id: str | None = None
+
+
+class AgentIn(BaseModel):
+    name: str
+    slug: str | None = None
+    description: str = ""
+    system_prompt: str = ""
+    model: str = ""
+    tools: list[str] = []
+    mcp_servers: list[str] = []
+
+
+class AgentRunIn(BaseModel):
+    message: str
+    workspace_root: str = "."
+    allow_writes: bool = False
+
+
+class MCPIn(BaseModel):
+    name: str
+    command: str | None = None
+    args: list[str] = []
+    env: dict[str, str] = {}
+    url: str | None = None
+    enabled: bool = True
 
 
 class DraftIn(BaseModel):
@@ -51,6 +83,15 @@ class ApproveIn(BaseModel):
 
 def _locale(locale: str | None) -> str:
     return "es" if (locale or "es").lower().startswith("es") else "en"
+
+
+def _slugify(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "agent"
+
+
+def _ensure_full(action: str) -> None:
+    if load_settings().mode != "full":
+        raise HTTPException(status_code=403, detail=f"{action} requires full mode.")
 
 
 @app.get("/api/health")
@@ -70,6 +111,7 @@ def put_settings(payload: SettingsIn) -> dict[str, Any]:
     settings.model = payload.model.strip() or settings.model
     settings.mock = payload.mock
     settings.locale = _locale(payload.locale)
+    settings.mode = payload.mode if payload.mode in {"full", "lite"} else settings.mode
 
     if payload.api_key:
         set_api_key(payload.api_key)
@@ -103,9 +145,13 @@ def create_session(payload: CreateSessionIn) -> dict[str, Any]:
     if not text:
         raise HTTPException(status_code=400, detail="The request cannot be empty.")
     locale = _locale(payload.locale)
-    session = db.create_session(text, locale)
     try:
-        result = run_workflow(load_settings(), session["id"], text, locale)
+        agent = require_agent(payload.agent_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    session = db.create_session(text, locale, payload.agent_id)
+    try:
+        result = run_workflow(load_settings(), session["id"], text, locale, agent=agent)
     except Exception as exc:
         db.set_status(session["id"], "error")
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -167,6 +213,146 @@ def export_session(session_id: str) -> dict[str, str]:
         "filename": f"guiaagent-{session_id[:8]}.md",
         "content": "\n".join(lines),
     }
+
+
+@app.get("/api/agents")
+def list_agents() -> list[dict[str, Any]]:
+    _ensure_full("Agent management")
+    ensure_presets()
+    return db.list_agents()
+
+
+@app.post("/api/agents")
+def create_agent(payload: AgentIn) -> dict[str, Any]:
+    _ensure_full("Agent management")
+    slug = payload.slug or _slugify(payload.name)
+    try:
+        return db.create_agent(
+            name=payload.name,
+            slug=slug,
+            description=payload.description,
+            system_prompt=payload.system_prompt,
+            model=payload.model,
+            tools=payload.tools,
+            mcp_servers=payload.mcp_servers,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.patch("/api/agents/{agent_id}")
+def update_agent(agent_id: str, payload: AgentIn) -> dict[str, Any]:
+    _ensure_full("Agent management")
+    agent = db.get_agent(agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    if agent["is_preset"]:
+        raise HTTPException(status_code=400, detail="Presets are read-only. Create a custom agent instead.")
+    updated = db.update_agent(
+        agent_id,
+        name=payload.name,
+        slug=payload.slug or _slugify(payload.name),
+        description=payload.description,
+        system_prompt=payload.system_prompt,
+        model=payload.model,
+        tools=payload.tools,
+        mcp_servers=payload.mcp_servers,
+    )
+    return updated or agent
+
+
+@app.delete("/api/agents/{agent_id}")
+def delete_agent(agent_id: str) -> dict[str, bool]:
+    _ensure_full("Agent management")
+    if not db.delete_agent(agent_id):
+        raise HTTPException(status_code=400, detail="Presets cannot be deleted or agent not found.")
+    return {"deleted": True}
+
+
+@app.post("/api/agents/{agent_id}/run")
+def run_agent(agent_id: str, payload: AgentRunIn) -> dict[str, Any]:
+    _ensure_full("Agent runs")
+    agent = db.get_agent(agent_id)
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    settings = load_settings()
+    if agent.get("model"):
+        settings.model = agent["model"]
+    return run_agent(
+        settings,
+        agent,
+        payload.message,
+        workspace_root=payload.workspace_root,
+        allow_writes=payload.allow_writes,
+    )
+
+
+@app.get("/api/agents/{agent_id}/runs")
+def agent_runs(agent_id: str) -> list[dict[str, Any]]:
+    _ensure_full("Agent runs")
+    if not db.get_agent(agent_id):
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    return db.list_agent_runs(agent_id)
+
+
+@app.get("/api/mcp/servers")
+def list_mcp_servers() -> list[dict[str, Any]]:
+    _ensure_full("MCP management")
+    return db.list_mcp_servers()
+
+
+@app.post("/api/mcp/servers")
+def create_mcp_server(payload: MCPIn) -> dict[str, Any]:
+    _ensure_full("MCP management")
+    if not payload.command and not payload.url:
+        raise HTTPException(status_code=400, detail="Provide a command or a URL.")
+    return db.create_mcp_server(
+        name=payload.name,
+        command=payload.command,
+        args=payload.args,
+        env=payload.env,
+        url=payload.url,
+        enabled=payload.enabled,
+    )
+
+
+@app.patch("/api/mcp/servers/{server_id}")
+def update_mcp_server(server_id: str, payload: MCPIn) -> dict[str, Any]:
+    _ensure_full("MCP management")
+    if not db.get_mcp_server(server_id):
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+    if not payload.command and not payload.url:
+        raise HTTPException(status_code=400, detail="Provide a command or a URL.")
+    return db.update_mcp_server(
+        server_id,
+        name=payload.name,
+        command=payload.command,
+        args=payload.args,
+        env=payload.env,
+        url=payload.url,
+        enabled=payload.enabled,
+    )
+
+
+@app.delete("/api/mcp/servers/{server_id}")
+def delete_mcp_server(server_id: str) -> dict[str, bool]:
+    _ensure_full("MCP management")
+    if not db.delete_mcp_server(server_id):
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+    return {"deleted": True}
+
+
+@app.post("/api/mcp/servers/{server_id}/test")
+def test_mcp_server(server_id: str) -> dict[str, Any]:
+    _ensure_full("MCP management")
+    server = db.get_mcp_server(server_id)
+    if not server:
+        raise HTTPException(status_code=404, detail="MCP server not found.")
+    try:
+        tools = connect_and_list_tools(server)
+        return {"ok": True, "tools": tools}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")

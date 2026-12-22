@@ -26,14 +26,14 @@ def _snippet(text: str, limit: int = 400) -> str:
     return text[:limit] + ("…" if len(text) > limit else "")
 
 
-def chat(
+def _post_chat(
     settings: Settings,
-    system: str,
-    user: str,
+    messages: list[dict[str, Any]],
     *,
+    tools: list[dict[str, Any]] | None = None,
     temperature: float = 0.2,
     max_tokens: int = 2500,
-) -> str:
+) -> tuple[str, list[dict[str, Any]]]:
     if settings.mock:
         raise LLMError("Demo mode is enabled; connect a model or enable live mode.")
     api_key = get_api_key()
@@ -41,15 +41,16 @@ def chat(
         raise LLMError("No API key configured. Add one in Settings or enable demo mode.")
 
     url = settings.base_url.rstrip("/") + "/chat/completions"
-    payload = {
+    payload: dict[str, Any] = {
         "model": settings.model,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
+        "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if tools:
+        payload["tools"] = tools
+        payload["tool_choice"] = "auto"
+
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
@@ -67,13 +68,56 @@ def chat(
 
     try:
         data = response.json()
-        content = data["choices"][0]["message"]["content"]
+        message = data["choices"][0]["message"]
+        content = message.get("content") or ""
+        tool_calls = message.get("tool_calls") or []
     except (KeyError, IndexError, TypeError, json.JSONDecodeError) as exc:
         raise LLMError(f"Unexpected provider response: {_snippet(response.text)}") from exc
 
-    if not isinstance(content, str) or not content.strip():
+    if not isinstance(content, str):
+        content = str(content)
+    if not isinstance(tool_calls, list):
+        tool_calls = []
+    return content, tool_calls
+
+
+def chat(
+    settings: Settings,
+    system: str,
+    user: str,
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 2500,
+) -> str:
+    content, _ = _post_chat(
+        settings,
+        [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        temperature=temperature,
+        max_tokens=max_tokens,
+    )
+    if not content.strip():
         raise LLMError("The model returned an empty response.")
     return content
+
+
+def chat_tool_call(
+    settings: Settings,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 2500,
+) -> tuple[str, list[dict[str, Any]]]:
+    return _post_chat(
+        settings,
+        messages,
+        tools=tools,
+        temperature=temperature,
+        max_tokens=max_tokens,
+    )
 
 
 def _loads_json(raw: str) -> dict[str, Any]:

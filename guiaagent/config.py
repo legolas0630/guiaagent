@@ -21,6 +21,7 @@ class Settings:
     model: str = "gpt-4o-mini"
     mock: bool = True
     locale: str = "es"
+    mode: str = "full"
 
 
 def home_dir() -> Path:

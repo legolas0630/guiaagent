@@ -152,6 +152,20 @@ def tool_schemas() -> list[dict[str, Any]]:
     ]
 
 
+def tool_api_schemas() -> list[dict[str, Any]]:
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": tool.name,
+                "description": tool.description,
+                "parameters": tool.parameters,
+            },
+        }
+        for tool in TOOLS.values()
+    ]
+
+
 def log_tool_call(
     session_id: str | None,
     name: str,

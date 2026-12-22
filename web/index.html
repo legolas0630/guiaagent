@@ -8,7 +8,7 @@
       name="description"
       content="Guided work, without the learning curve. Client intake, drafting, and review in one place."
     />
-    <link rel="stylesheet" href="/styles.css?v=3" />
+    <link rel="stylesheet" href="/styles.css?v=4" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -27,6 +27,7 @@
       </a>
       <div class="top-actions">
         <span id="modeBadge" class="badge">Demo</span>
+        <a class="ghost nav-link" href="/agents.html">Agents</a>
         <button id="langBtn" class="ghost" type="button">EN</button>
         <button id="settingsBtn" class="ghost" type="button" data-i18n="settings">Settings</button>
       </div>
@@ -37,6 +38,9 @@
         <section class="panel composer">
           <h2 data-i18n="newWork">Nuevo trabajo</h2>
           <label for="input" data-i18n="inputLabel">Pega la petición del cliente</label>
+          <select id="agentSelect" aria-label="Agent">
+            <option value="">General Assistant</option>
+          </select>
           <textarea
             id="input"
             data-i18n-placeholder="inputPlaceholder"
@@ -148,6 +152,12 @@
           <option value="en">English</option>
         </select>
 
+        <label for="modeSelect">Mode</label>
+        <select id="modeSelect">
+          <option value="full">Full (agents + MCP)</option>
+          <option value="lite">Lite (barebones)</option>
+        </select>
+
         <label class="check" for="mockToggle">
           <input id="mockToggle" type="checkbox" />
           <span data-i18n="demoMode">Demo mode (sin modelo)</span>
@@ -161,6 +171,6 @@
       </div>
     </div>
 
-    <script src="/app.js?v=3"></script>
+    <script src="/app.js?v=5"></script>
   </body>
 </html>

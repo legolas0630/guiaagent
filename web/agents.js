@@ -1,0 +1,376 @@
+const $ = (selector) => document.querySelector(selector);
+
+const els = {
+  modeBadge: $("#modeBadge"),
+  liteBanner: $("#liteBanner"),
+  agentGrid: $("#agentGrid"),
+  newAgentBtn: $("#newAgentBtn"),
+  mcpList: $("#mcpList"),
+  mcpForm: $("#mcpForm"),
+  mcpName: $("#mcpName"),
+  mcpCommand: $("#mcpCommand"),
+  mcpArgs: $("#mcpArgs"),
+  mcpUrl: $("#mcpUrl"),
+  mcpEnabled: $("#mcpEnabled"),
+  mcpEnv: $("#mcpEnv"),
+  clearMcp: $("#clearMcp"),
+  mcpMessage: $("#mcpMessage"),
+  agentModal: $("#agentModal"),
+  agentModalTitle: $("#agentModalTitle"),
+  agentForm: $("#agentForm"),
+  agentId: $("#agentId"),
+  agentName: $("#agentName"),
+  agentDescription: $("#agentDescription"),
+  agentPrompt: $("#agentPrompt"),
+  agentModel: $("#agentModel"),
+  agentMcpOptions: $("#agentMcpOptions"),
+  closeAgentModal: $("#closeAgentModal"),
+  cancelAgent: $("#cancelAgent"),
+  agentMessage: $("#agentMessage"),
+  runModal: $("#runModal"),
+  runModalTitle: $("#runModalTitle"),
+  runForm: $("#runForm"),
+  runAgentId: $("#runAgentId"),
+  runMessage: $("#runMessage"),
+  runWorkspace: $("#runWorkspace"),
+  runAllowWrites: $("#runAllowWrites"),
+  closeRunModal: $("#closeRunModal"),
+  cancelRun: $("#cancelRun"),
+  runTranscript: $("#runTranscript"),
+};
+
+let agents = [];
+let mcpServers = [];
+let settings = { mode: "full" };
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+async function api(path, options = {}) {
+  const opts = { ...options, headers: { ...(options.headers || {}) } };
+  if (options.body && typeof options.body !== "string") {
+    opts.body = JSON.stringify(options.body);
+  }
+  opts.headers["Content-Type"] = "application/json";
+  const response = await fetch(path, opts);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || data.message || "Request failed.");
+  return data;
+}
+
+function updateMode() {
+  const mode = settings.mode === "lite" ? "Lite" : "Full";
+  els.modeBadge.textContent = mode;
+  els.liteBanner.classList.toggle("hidden", mode !== "lite");
+}
+
+async function loadSettings() {
+  try {
+    settings = await api("/api/settings");
+  } catch {
+    settings = { mode: "full" };
+  }
+  updateMode();
+}
+
+async function loadAgents() {
+  try {
+    agents = await api("/api/agents");
+  } catch (error) {
+    agents = [];
+    els.agentGrid.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  renderAgents();
+}
+
+function renderAgents() {
+  if (!agents.length) {
+    els.agentGrid.innerHTML = '<p class="muted">No agents yet.</p>';
+    return;
+  }
+  els.agentGrid.innerHTML = agents
+    .map((agent) => {
+      const tools = agent.tools?.length || 0;
+      const mcps = agent.mcp_servers?.length || 0;
+      return `
+        <article class="agent-card">
+          <div class="agent-card-head">
+            <h3>${escapeHtml(agent.name)}</h3>
+            <span class="mini-badge">${agent.is_preset ? "Preset" : "Custom"}</span>
+          </div>
+          <p>${escapeHtml(agent.description || "No description.")}</p>
+          <div class="agent-meta">
+            <span>${tools} tools</span>
+            <span>${mcps} MCP</span>
+            ${agent.model ? `<span>${escapeHtml(agent.model)}</span>` : ""}
+          </div>
+          <div class="row">
+            <button class="ghost" type="button" data-run="${escapeHtml(agent.id)}">Run</button>
+            ${agent.is_preset ? "" : `<button class="ghost" type="button" data-delete="${escapeHtml(agent.id)}">Delete</button>`}
+          </div>
+        </article>`;
+    })
+    .join("");
+}
+
+async function loadMcp() {
+  try {
+    mcpServers = await api("/api/mcp/servers");
+  } catch (error) {
+    mcpServers = [];
+    els.mcpList.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  renderMcp();
+  renderAgentMcpOptions();
+}
+
+function renderMcp() {
+  if (!mcpServers.length) {
+    els.mcpList.innerHTML = '<p class="muted">No MCP servers yet.</p>';
+    return;
+  }
+  els.mcpList.innerHTML = mcpServers
+    .map(
+      (server) => `
+        <div class="mcp-row">
+          <div>
+            <strong>${escapeHtml(server.name)}</strong>
+            <span>${server.url ? escapeHtml(server.url) : escapeHtml(server.command || "stdio")}</span>
+          </div>
+          <div class="row">
+            <button class="ghost" type="button" data-test-mcp="${escapeHtml(server.id)}">Test</button>
+            <button class="ghost" type="button" data-delete-mcp="${escapeHtml(server.id)}">Delete</button>
+          </div>
+        </div>`,
+    )
+    .join("");
+}
+
+function renderAgentMcpOptions() {
+  if (!mcpServers.length) {
+    els.agentMcpOptions.innerHTML = '<span class="muted">No MCP servers configured.</span>';
+    return;
+  }
+  els.agentMcpOptions.innerHTML = mcpServers
+    .map(
+      (server) =>
+        `<label><input type="checkbox" value="${escapeHtml(server.id)}" /> ${escapeHtml(server.name)}</label>`,
+    )
+    .join("");
+}
+
+function openAgentModal(agent = null) {
+  els.agentId.value = agent?.id || "";
+  els.agentModalTitle.textContent = agent ? "Edit agent" : "New agent";
+  els.agentName.value = agent?.name || "";
+  els.agentDescription.value = agent?.description || "";
+  els.agentPrompt.value = agent?.system_prompt || "";
+  els.agentModel.value = agent?.model || "";
+  document.querySelectorAll('#agentForm input[type="checkbox"][value^="guia_"]').forEach((box) => {
+    box.checked = agent ? (agent.tools || []).includes(box.value) : box.value === "guia_read_file";
+  });
+  const selected = new Set(agent?.mcp_servers || []);
+  document.querySelectorAll('#agentMcpOptions input[type="checkbox"]').forEach((box) => {
+    box.checked = selected.has(box.value);
+  });
+  els.agentMessage.textContent = "";
+  els.agentModal.classList.remove("hidden");
+}
+
+function closeAgentModal() {
+  els.agentModal.classList.add("hidden");
+}
+
+async function saveAgent(event) {
+  event.preventDefault();
+  const tools = [...document.querySelectorAll('#agentForm input[type="checkbox"][value^="guia_"]')]
+    .filter((box) => box.checked)
+    .map((box) => box.value);
+  const mcpServers = [...document.querySelectorAll('#agentMcpOptions input[type="checkbox"]')]
+    .filter((box) => box.checked)
+    .map((box) => box.value);
+  const payload = {
+    name: els.agentName.value.trim(),
+    description: els.agentDescription.value.trim(),
+    system_prompt: els.agentPrompt.value.trim(),
+    model: els.agentModel.value.trim(),
+    tools,
+    mcp_servers: mcpServers,
+  };
+  try {
+    if (els.agentId.value) {
+      await api(`/api/agents/${els.agentId.value}`, { method: "PATCH", body: payload });
+    } else {
+      await api("/api/agents", { method: "POST", body: payload });
+    }
+    closeAgentModal();
+    await loadAgents();
+  } catch (error) {
+    els.agentMessage.textContent = error.message;
+  }
+}
+
+async function deleteAgent(agentId) {
+  if (!confirm("Delete this custom agent?")) return;
+  try {
+    await api(`/api/agents/${agentId}`, { method: "DELETE" });
+    await loadAgents();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function openRunModal(agentId) {
+  const agent = agents.find((item) => item.id === agentId);
+  if (!agent) return;
+  els.runAgentId.value = agent.id;
+  els.runModalTitle.textContent = `Run · ${agent.name}`;
+  els.runMessage.value = "";
+  els.runWorkspace.value = "";
+  els.runAllowWrites.checked = false;
+  els.runTranscript.textContent = "";
+  els.runMessage.textContent = "";
+  els.runModal.classList.remove("hidden");
+}
+
+function closeRunModal() {
+  els.runModal.classList.add("hidden");
+}
+
+function renderTranscript(data) {
+  const lines = [];
+  for (const item of data.transcript || []) {
+    if (item.role === "tool") {
+      lines.push(`[tool] ${item.content || ""}`);
+    } else if (item.role === "assistant" && item.tool_calls?.length) {
+      lines.push(`[assistant] ${item.content || ""}`);
+      for (const call of item.tool_calls) {
+        lines.push(`  -> ${call.function?.name} ${call.function?.arguments || ""}`);
+      }
+    } else {
+      lines.push(`[${item.role}] ${item.content || ""}`);
+    }
+  }
+  els.runTranscript.textContent = lines.join("\n") || "No transcript.";
+}
+
+async function submitRun(event) {
+  event.preventDefault();
+  const message = els.runMessage.value.trim();
+  if (!message) return;
+  els.runMessage.textContent = "Running…";
+  try {
+    const data = await api(`/api/agents/${els.runAgentId.value}/run`, {
+      method: "POST",
+      body: {
+        message,
+        workspace_root: els.runWorkspace.value.trim() || ".",
+        allow_writes: els.runAllowWrites.checked,
+      },
+    });
+    els.runMessage.textContent = `${data.status} · ${data.steps ?? 0} steps`;
+    renderTranscript(data);
+  } catch (error) {
+    els.runMessage.textContent = error.message;
+  }
+}
+
+async function saveMcp(event) {
+  event.preventDefault();
+  let env = {};
+  if (els.mcpEnv.value.trim()) {
+    try {
+      env = JSON.parse(els.mcpEnv.value);
+    } catch {
+      els.mcpMessage.textContent = "Environment must be valid JSON.";
+      return;
+    }
+  }
+  const args = els.mcpArgs.value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  try {
+    await api("/api/mcp/servers", {
+      method: "POST",
+      body: {
+        name: els.mcpName.value.trim(),
+        command: els.mcpCommand.value.trim() || null,
+        args,
+        env,
+        url: els.mcpUrl.value.trim() || null,
+        enabled: els.mcpEnabled.checked,
+      },
+    });
+    els.mcpMessage.textContent = "MCP server added.";
+    els.mcpForm.reset();
+    els.mcpEnabled.checked = true;
+    await loadMcp();
+  } catch (error) {
+    els.mcpMessage.textContent = error.message;
+  }
+}
+
+async function testMcp(serverId) {
+  els.mcpMessage.textContent = "Testing…";
+  try {
+    const data = await api(`/api/mcp/servers/${serverId}/test`, { method: "POST" });
+    els.mcpMessage.textContent = `Connected. Tools: ${data.tools.map((tool) => tool.name).join(", ") || "none"}`;
+  } catch (error) {
+    els.mcpMessage.textContent = error.message;
+  }
+}
+
+async function deleteMcp(serverId) {
+  if (!confirm("Delete this MCP server?")) return;
+  try {
+    await api(`/api/mcp/servers/${serverId}`, { method: "DELETE" });
+    await loadMcp();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function bindEvents() {
+  els.newAgentBtn.addEventListener("click", () => openAgentModal());
+  els.closeAgentModal.addEventListener("click", closeAgentModal);
+  els.cancelAgent.addEventListener("click", closeAgentModal);
+  els.agentForm.addEventListener("submit", saveAgent);
+  els.agentGrid.addEventListener("click", (event) => {
+    const run = event.target.closest("[data-run]");
+    if (run) return openRunModal(run.dataset.run);
+    const del = event.target.closest("[data-delete]");
+    if (del) deleteAgent(del.dataset.delete);
+  });
+  els.runForm.addEventListener("submit", submitRun);
+  els.closeRunModal.addEventListener("click", closeRunModal);
+  els.cancelRun.addEventListener("click", closeRunModal);
+  els.mcpForm.addEventListener("submit", saveMcp);
+  els.clearMcp.addEventListener("click", () => {
+    els.mcpForm.reset();
+    els.mcpEnabled.checked = true;
+    els.mcpMessage.textContent = "";
+  });
+  els.mcpList.addEventListener("click", (event) => {
+    const test = event.target.closest("[data-test-mcp]");
+    if (test) return testMcp(test.dataset.testMcp);
+    const del = event.target.closest("[data-delete-mcp]");
+    if (del) deleteMcp(del.dataset.deleteMcp);
+  });
+}
+
+async function init() {
+  bindEvents();
+  await loadSettings();
+  await Promise.all([loadAgents(), loadMcp()]);
+}
+
+init();

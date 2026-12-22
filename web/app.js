@@ -5,6 +5,7 @@ const els = {
   langBtn: $("#langBtn"),
   settingsBtn: $("#settingsBtn"),
   input: $("#input"),
+  agentSelect: $("#agentSelect"),
   sampleBtn: $("#sampleBtn"),
   runBtn: $("#runBtn"),
   formError: $("#formError"),
@@ -31,6 +32,7 @@ const els = {
   model: $("#model"),
   apiKey: $("#apiKey"),
   localeSelect: $("#localeSelect"),
+  modeSelect: $("#modeSelect"),
   mockToggle: $("#mockToggle"),
   testSettings: $("#testSettings"),
   saveSettings: $("#saveSettings"),
@@ -151,6 +153,7 @@ const I18N = {
 const state = {
   settings: null,
   session: null,
+  agents: [],
   uiLocale: "es",
   dirty: false,
 };
@@ -197,7 +200,29 @@ function applyStaticTexts() {
 }
 
 function updateModeBadge() {
-  els.modeBadge.textContent = state.settings?.mock ? "Demo" : "Live";
+  const mode = state.settings?.mode === "lite" ? "Lite" : "Full";
+  const modeKind = state.settings?.mock ? "Demo" : "Live";
+  els.modeBadge.textContent = `${mode} · ${modeKind}`;
+  const agentsLink = document.querySelector(".nav-link");
+  if (agentsLink) agentsLink.style.display = mode === "lite" ? "none" : "";
+}
+
+async function loadAgents() {
+  try {
+    state.agents = await api("/api/agents");
+    const current = els.agentSelect.value;
+    els.agentSelect.innerHTML =
+      '<option value="">General Assistant</option>' +
+      state.agents
+        .map(
+          (agent) =>
+            `<option value="${escapeHtml(agent.id)}">${escapeHtml(agent.name)}</option>`,
+        )
+        .join("");
+    els.agentSelect.value = current;
+  } catch (error) {
+    state.agents = [];
+  }
 }
 
 function statusLabel(status) {
@@ -311,6 +336,7 @@ async function createSession() {
       body: {
         input_text: text,
         locale: state.settings?.locale || "es",
+        agent_id: els.agentSelect.value || null,
       },
     });
     renderSession(session);
@@ -392,6 +418,7 @@ function openSettings() {
     ? t("apiKeyPlaceholder")
     : t("apiKeyPlaceholder");
   els.localeSelect.value = state.settings?.locale || "es";
+  els.modeSelect.value = state.settings?.mode || "full";
   els.mockToggle.checked = Boolean(state.settings?.mock);
   els.settingsMessage.textContent = "";
   els.settingsModal.classList.remove("hidden");
@@ -407,6 +434,7 @@ async function saveSettings() {
     model: els.model.value.trim(),
     mock: els.mockToggle.checked,
     locale: els.localeSelect.value,
+    mode: els.modeSelect.value,
     api_key: els.apiKey.value.trim() || null,
   };
   try {
@@ -468,6 +496,7 @@ async function init() {
   try {
     state.settings = await api("/api/settings");
     updateModeBadge();
+    await loadAgents();
   } catch (error) {
     els.settingsMessage.textContent = error.message;
   }

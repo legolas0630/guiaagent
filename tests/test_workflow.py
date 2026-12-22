@@ -73,3 +73,67 @@ def test_settings_demo_mode(client):
     assert data["mock"] is True
     assert data["locale"] == "en"
     assert data["has_api_key"] is False
+
+
+def test_agents_are_seeded_and_can_be_selected(client):
+    agents = client.get("/api/agents").json()
+    slugs = {agent["slug"] for agent in agents}
+    assert "orchestrator" in slugs
+    assert "implementation-engineer" in slugs
+    assert "aztli" in slugs
+
+    response = client.post(
+        "/api/sessions",
+        json={
+            "input_text": "Necesito una landing page para mi estudio.",
+            "locale": "es",
+            "agent_id": next(agent["id"] for agent in agents if agent["slug"] == "orchestrator"),
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["agent_id"]
+
+
+def test_custom_agent_can_be_created(client):
+    created = client.post(
+        "/api/agents",
+        json={
+            "name": "Test Editor",
+            "description": "Edits copy.",
+            "system_prompt": "You are a concise editor.",
+            "tools": ["guia_read_file"],
+        },
+    )
+    assert created.status_code == 200
+    agent = created.json()
+    assert agent["slug"] == "test-editor"
+    assert any(item["id"] == agent["id"] for item in client.get("/api/agents").json())
+
+
+def test_lite_mode_blocks_agent_management(client):
+    saved = client.put(
+        "/api/settings",
+        json={
+            "base_url": "https://api.openai.com/v1",
+            "model": "gpt-4o-mini",
+            "mock": True,
+            "locale": "es",
+            "mode": "lite",
+            "api_key": None,
+        },
+    )
+    assert saved.status_code == 200
+    assert saved.json()["mode"] == "lite"
+    assert client.get("/api/agents").status_code == 403
+
+
+def test_mcp_server_crud(client):
+    created = client.post(
+        "/api/mcp/servers",
+        json={"name": "Fake", "command": "python", "args": ["-m", "nothing"]},
+    )
+    assert created.status_code == 200
+    server = created.json()
+    assert server["id"]
+    assert any(item["id"] == server["id"] for item in client.get("/api/mcp/servers").json())
+    assert client.delete(f"/api/mcp/servers/{server['id']}").status_code == 200

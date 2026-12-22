@@ -261,28 +261,44 @@ def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]
     }
 
 
-def extract(settings: Settings, input_text: str, locale: str = "es") -> dict[str, Any]:
+def extract(
+    settings: Settings,
+    input_text: str,
+    locale: str = "es",
+    extra_system: str = "",
+) -> dict[str, Any]:
     if settings.mock:
         return mock_extraction(input_text, locale)
     lang = "es" if locale.lower().startswith("es") else "en"
+    system = EXTRACTION_SYSTEM[lang]
+    if extra_system:
+        system = f"{system}\n\n{extra_system}"
     try:
         return chat_json(
             settings,
-            EXTRACTION_SYSTEM[lang],
+            system,
             EXTRACTION_USER[lang] + "\n\nREQUEST:\n" + input_text,
         )
     except LLMError as exc:
         raise RuntimeError(f"Extraction failed: {exc}") from exc
 
 
-def build_draft(settings: Settings, extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]:
+def build_draft(
+    settings: Settings,
+    extraction: dict[str, Any],
+    locale: str = "es",
+    extra_system: str = "",
+) -> dict[str, Any]:
     if settings.mock:
         return mock_draft(extraction, locale)
     lang = "es" if locale.lower().startswith("es") else "en"
+    system = DRAFT_SYSTEM[lang]
+    if extra_system:
+        system = f"{system}\n\n{extra_system}"
     try:
         return chat_json(
             settings,
-            DRAFT_SYSTEM[lang],
+            system,
             DRAFT_USER[lang]
             + "\n\nEXTRACTION:\n"
             + json.dumps(extraction, ensure_ascii=False),
@@ -296,10 +312,12 @@ def run_workflow(
     session_id: str,
     input_text: str,
     locale: str = "es",
+    agent: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    extraction = extract(settings, input_text, locale)
+    extra_system = (agent.get("system_prompt") or "") if agent else ""
+    extraction = extract(settings, input_text, locale, extra_system=extra_system)
     db.save_extraction(session_id, extraction)
-    draft = build_draft(settings, extraction, locale)
+    draft = build_draft(settings, extraction, locale, extra_system=extra_system)
     db.save_draft(session_id, draft)
     db.add_message(session_id, "assistant", "Extracción y borrador listos.", kind="system")
     return db.get_session(session_id)

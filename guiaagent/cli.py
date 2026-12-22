@@ -14,7 +14,7 @@ import uvicorn
 
 from . import db
 from .api import app
-from .config import load_settings, public_settings
+from .config import load_settings, public_settings, save_settings
 from .workflow import run_workflow
 
 
@@ -27,6 +27,14 @@ def _serve(args: argparse.Namespace) -> None:
     print(f"GuiaAgent is running at {url}")
     print("Press Ctrl+C to stop.")
     uvicorn.run(app, host=host, port=port, log_level="info")
+
+
+def _serve_lite(args: argparse.Namespace) -> None:
+    settings = load_settings()
+    settings.mode = "lite"
+    save_settings(settings)
+    print("Lite mode enabled: agents and MCP are hidden.")
+    _serve(args)
 
 
 def _run(args: argparse.Namespace) -> None:
@@ -77,7 +85,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--no-browser", action="store_true")
-    serve.set_defaults(func=_serve)
+    serve.add_argument("--lite", action="store_true", help="Start in barebones mode.")
+    serve.set_defaults(func=lambda args: _serve_lite(args) if args.lite else _serve(args))
 
     run = sub.add_parser("run", help="Run one request in demo mode and print JSON.")
     run.add_argument("prompt")

@@ -61,6 +61,55 @@ CREATE TABLE IF NOT EXISTS approvals (
     created_at TEXT NOT NULL,
     decided_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    system_prompt TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    tools TEXT NOT NULL DEFAULT '[]',
+    mcp_servers TEXT NOT NULL DEFAULT '[]',
+    is_preset INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mcp_servers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    command TEXT,
+    args TEXT,
+    env TEXT,
+    url TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agent_runs (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    message TEXT NOT NULL,
+    response TEXT,
+    status TEXT NOT NULL,
+    transcript TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS agent_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    step INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    content TEXT,
+    tool_name TEXT,
+    tool_args TEXT,
+    tool_result TEXT,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -74,6 +123,9 @@ def init_db() -> None:
     conn = sqlite3.connect(path)
     try:
         conn.executescript(SCHEMA)
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        if "agent_id" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN agent_id TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -108,6 +160,7 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "input_text": row["input_text"],
         "locale": row["locale"],
         "status": row["status"],
+        "agent_id": row["agent_id"] if "agent_id" in row.keys() else None,
         "extraction": _json_or_none(row["extraction"]),
         "draft": _json_or_none(row["draft"]),
         "created_at": row["created_at"],
@@ -115,17 +168,21 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def create_session(input_text: str, locale: str = "es") -> dict[str, Any]:
+def create_session(
+    input_text: str,
+    locale: str = "es",
+    agent_id: str | None = None,
+) -> dict[str, Any]:
     session_id = uuid.uuid4().hex
     now = _now()
     title = input_text.splitlines()[0][:80].strip() or "Nuevo trabajo"
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT INTO sessions (id, title, input_text, locale, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'running', ?, ?)
+            INSERT INTO sessions (id, title, input_text, locale, status, agent_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'running', ?, ?, ?)
             """,
-            (session_id, title, input_text, locale, now, now),
+            (session_id, title, input_text, locale, agent_id, now, now),
         )
         conn.execute(
             "INSERT INTO messages (session_id, role, content, kind, created_at) VALUES (?, ?, ?, 'user', ?)",
@@ -259,3 +316,314 @@ def decide_approval(approval_id: str, decision: str) -> dict[str, Any] | None:
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
     return dict(row) if row else None
+
+
+def _json_array(value: str | None) -> list[str]:
+    if not value:
+        return []
+    try:
+        data = json.loads(value)
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def _agent_row(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "slug": row["slug"],
+        "description": row["description"],
+        "system_prompt": row["system_prompt"],
+        "model": row["model"],
+        "tools": _json_array(row["tools"]),
+        "mcp_servers": _json_array(row["mcp_servers"]),
+        "is_preset": bool(row["is_preset"]),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def list_agents() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM agents ORDER BY is_preset DESC, name COLLATE NOCASE"
+        ).fetchall()
+    return [_agent_row(row) for row in rows]
+
+
+def get_agent(agent_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM agents WHERE id = ?", (agent_id,)).fetchone()
+    return _agent_row(row) if row else None
+
+
+def create_agent(
+    *,
+    name: str,
+    slug: str,
+    description: str = "",
+    system_prompt: str = "",
+    model: str = "",
+    tools: list[str] | None = None,
+    mcp_servers: list[str] | None = None,
+    is_preset: bool = False,
+) -> dict[str, Any]:
+    agent_id = uuid.uuid4().hex
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO agents
+                (id, name, slug, description, system_prompt, model, tools, mcp_servers, is_preset, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                agent_id,
+                name,
+                slug,
+                description,
+                system_prompt,
+                model,
+                json.dumps(tools or []),
+                json.dumps(mcp_servers or []),
+                1 if is_preset else 0,
+                now,
+                now,
+            ),
+        )
+    return get_agent(agent_id)  # type: ignore[return-value]
+
+
+def update_agent(agent_id: str, **fields: Any) -> dict[str, Any] | None:
+    allowed = {
+        "name",
+        "description",
+        "system_prompt",
+        "model",
+        "tools",
+        "mcp_servers",
+    }
+    updates = {key: value for key, value in fields.items() if key in allowed}
+    if not updates:
+        return get_agent(agent_id)
+    if "tools" in updates:
+        updates["tools"] = json.dumps(updates["tools"])
+    if "mcp_servers" in updates:
+        updates["mcp_servers"] = json.dumps(updates["mcp_servers"])
+    updates["updated_at"] = _now()
+    assignments = ", ".join(f"{key} = ?" for key in updates)
+    with get_conn() as conn:
+        conn.execute(
+            f"UPDATE agents SET {assignments} WHERE id = ?",
+            (*updates.values(), agent_id),
+        )
+    return get_agent(agent_id)
+
+
+def delete_agent(agent_id: str) -> bool:
+    with get_conn() as conn:
+        row = conn.execute("SELECT is_preset FROM agents WHERE id = ?", (agent_id,)).fetchone()
+        if not row or row["is_preset"]:
+            return False
+        conn.execute("DELETE FROM agents WHERE id = ?", (agent_id,))
+    return True
+
+
+def list_mcp_servers() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT * FROM mcp_servers ORDER BY name COLLATE NOCASE").fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["args"] = _json_array(item.get("args"))
+        item["env"] = _json_array(item.get("env")) if False else _json_object(item.get("env"))
+        item["enabled"] = bool(item["enabled"])
+        result.append(item)
+    return result
+
+
+def _json_object(value: str | None) -> dict[str, str]:
+    if not value:
+        return {}
+    try:
+        data = json.loads(value)
+    except json.JSONDecodeError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def get_mcp_server(server_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM mcp_servers WHERE id = ?", (server_id,)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    item["args"] = _json_array(item.get("args"))
+    item["env"] = _json_object(item.get("env"))
+    item["enabled"] = bool(item["enabled"])
+    return item
+
+
+def create_mcp_server(
+    *,
+    name: str,
+    command: str | None = None,
+    args: list[str] | None = None,
+    env: dict[str, str] | None = None,
+    url: str | None = None,
+    enabled: bool = True,
+) -> dict[str, Any]:
+    server_id = uuid.uuid4().hex
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO mcp_servers
+                (id, name, command, args, env, url, enabled, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                server_id,
+                name,
+                command,
+                json.dumps(args or []),
+                json.dumps(env or {}),
+                url,
+                1 if enabled else 0,
+                now,
+                now,
+            ),
+        )
+    return get_mcp_server(server_id)  # type: ignore[return-value]
+
+
+def update_mcp_server(server_id: str, **fields: Any) -> dict[str, Any] | None:
+    allowed = {"name", "command", "args", "env", "url", "enabled"}
+    updates = {key: value for key, value in fields.items() if key in allowed}
+    if not updates:
+        return get_mcp_server(server_id)
+    if "args" in updates:
+        updates["args"] = json.dumps(updates["args"])
+    if "env" in updates:
+        updates["env"] = json.dumps(updates["env"])
+    if "enabled" in updates:
+        updates["enabled"] = 1 if updates["enabled"] else 0
+    updates["updated_at"] = _now()
+    assignments = ", ".join(f"{key} = ?" for key in updates)
+    with get_conn() as conn:
+        conn.execute(
+            f"UPDATE mcp_servers SET {assignments} WHERE id = ?",
+            (*updates.values(), server_id),
+        )
+    return get_mcp_server(server_id)
+
+
+def delete_mcp_server(server_id: str) -> bool:
+    with get_conn() as conn:
+        cursor = conn.execute("DELETE FROM mcp_servers WHERE id = ?", (server_id,))
+    return cursor.rowcount > 0
+
+
+def create_agent_run(agent_id: str, message: str) -> str:
+    run_id = uuid.uuid4().hex
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO agent_runs (id, agent_id, message, status, transcript, created_at, updated_at)
+            VALUES (?, ?, ?, 'running', '[]', ?, ?)
+            """,
+            (run_id, agent_id, message, now, now),
+        )
+    return run_id
+
+
+def finish_agent_run(
+    run_id: str,
+    *,
+    response: str,
+    transcript: list[dict[str, Any]],
+    status: str = "completed",
+) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE agent_runs
+            SET response = ?, transcript = ?, status = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                response,
+                json.dumps(transcript, ensure_ascii=False),
+                status,
+                _now(),
+                run_id,
+            ),
+        )
+    return get_agent_run(run_id)
+
+
+def add_agent_step(
+    run_id: str,
+    step: int,
+    *,
+    role: str,
+    content: str | None = None,
+    tool_name: str | None = None,
+    tool_args: dict[str, Any] | None = None,
+    tool_result: Any = None,
+) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO agent_steps
+                (run_id, step, role, content, tool_name, tool_args, tool_result, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id,
+                step,
+                role,
+                content,
+                tool_name,
+                json.dumps(tool_args, ensure_ascii=False) if tool_args is not None else None,
+                json.dumps(tool_result, ensure_ascii=False) if tool_result is not None else None,
+                _now(),
+            ),
+        )
+
+
+def list_agent_runs(agent_id: str | None = None) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        if agent_id:
+            rows = conn.execute(
+                "SELECT * FROM agent_runs WHERE agent_id = ? ORDER BY created_at DESC LIMIT 50",
+                (agent_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM agent_runs ORDER BY created_at DESC LIMIT 50"
+            ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        item["transcript"] = _json_array(item.get("transcript"))
+        result.append(item)
+    return result
+
+
+def get_agent_run(run_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    item["transcript"] = _json_array(item.get("transcript"))
+    with get_conn() as conn:
+        steps = conn.execute(
+            "SELECT * FROM agent_steps WHERE run_id = ? ORDER BY step ASC",
+            (run_id,),
+        ).fetchall()
+    item["steps"] = [dict(step) for step in steps]
+    return item
