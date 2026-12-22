@@ -269,6 +269,12 @@ def list_memories() -> list[dict[str, str]]:
     return [{"key": row["key"], "value": row["value"]} for row in rows]
 
 
+def delete_memory(key: str) -> bool:
+    with get_conn() as conn:
+        cursor = conn.execute("DELETE FROM memories WHERE key = ?", (key,))
+    return cursor.rowcount > 0
+
+
 def log_tool_call(
     session_id: str | None,
     name: str,

@@ -25,6 +25,7 @@ from .config import get_api_key, load_settings, public_settings, save_settings, 
 from .llm import LLMError, chat
 from .mcp import MCPError, connect_and_list_tools
 from .runner import run_agent as run_agent_loop
+from .templates import get_template, list_templates
 from .workflow import run_workflow
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -53,6 +54,7 @@ class CreateSessionIn(BaseModel):
     input_text: str
     locale: str = "es"
     agent_id: str | None = None
+    template_id: str | None = None
 
 
 class AgentIn(BaseModel):
@@ -86,6 +88,11 @@ class DraftIn(BaseModel):
 
 class ApproveIn(BaseModel):
     draft: dict[str, Any] | None = None
+
+
+class MemoryIn(BaseModel):
+    key: str
+    value: str
 
 
 def _locale(locale: str | None) -> str:
@@ -146,6 +153,32 @@ def list_sessions() -> list[dict[str, Any]]:
     return db.list_sessions()
 
 
+@app.get("/api/templates")
+def get_templates() -> list[dict[str, Any]]:
+    return list_templates()
+
+
+@app.get("/api/memories")
+def get_memories() -> list[dict[str, str]]:
+    return db.list_memories()
+
+
+@app.put("/api/memories")
+def put_memory(payload: MemoryIn) -> list[dict[str, str]]:
+    key = payload.key.strip()
+    if not key:
+        raise HTTPException(status_code=400, detail="Memory key cannot be empty.")
+    db.add_memory(key, payload.value)
+    return db.list_memories()
+
+
+@app.delete("/api/memories/{key}")
+def delete_memory(key: str) -> dict[str, bool]:
+    if not db.delete_memory(key):
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return {"deleted": True}
+
+
 @app.post("/api/sessions")
 def create_session(payload: CreateSessionIn) -> dict[str, Any]:
     text = payload.input_text.strip()
@@ -156,9 +189,19 @@ def create_session(payload: CreateSessionIn) -> dict[str, Any]:
         agent = require_agent(payload.agent_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    template = get_template(payload.template_id) if payload.template_id else None
+    if payload.template_id and not template:
+        raise HTTPException(status_code=400, detail="Template not found.")
     session = db.create_session(text, locale, payload.agent_id)
     try:
-        result = run_workflow(load_settings(), session["id"], text, locale, agent=agent)
+        result = run_workflow(
+            load_settings(),
+            session["id"],
+            text,
+            locale,
+            agent=agent,
+            template=template,
+        )
     except Exception as exc:
         db.set_status(session["id"], "error")
         raise HTTPException(status_code=502, detail=str(exc)) from exc

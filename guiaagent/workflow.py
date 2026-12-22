@@ -142,7 +142,11 @@ def _find_deadline(text: str) -> str:
     return "Por confirmar"
 
 
-def mock_extraction(input_text: str, locale: str = "es") -> dict[str, Any]:
+def mock_extraction(
+    input_text: str,
+    locale: str = "es",
+    template: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     es = locale.lower().startswith("es")
     text = input_text.strip()
     project = re.sub(
@@ -190,10 +194,16 @@ def mock_extraction(input_text: str, locale: str = "es") -> dict[str, Any]:
         "tone": "Profesional y cercano" if es else "Professional and friendly",
         "missing_info": missing,
         "summary": summary,
+        "template": {"id": template["id"], "name": template["name"]} if template else None,
     }
 
 
-def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]:
+def mock_draft(
+    extraction: dict[str, Any],
+    locale: str = "es",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
     es = locale.lower().startswith("es")
     project = extraction.get("project") or ("el proyecto" if es else "the project")
     deliverables = extraction.get("deliverables") or []
@@ -216,6 +226,18 @@ def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]
             + ".\n"
         )
 
+    context_lines: list[str] = []
+    if template:
+        context_lines.append(
+            f"Enfoque: {template['name']}." if es else f"Approach: {template['name']}."
+        )
+    if memories:
+        pairs = [f"{item['key']}: {item['value']}" for item in memories]
+        context_lines.append(
+            ("Notas de contexto: " if es else "Context notes: ") + "; ".join(pairs) + "."
+        )
+    context_block = ("\n" + "\n".join(context_lines) + "\n") if context_lines else ""
+
     if es:
         subject = f"Propuesta para {project}"
         body = (
@@ -223,6 +245,7 @@ def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]
             f"Gracias por compartir los detalles de {project}. Con la información "
             f"recibida, puedo apoyarte con:\n{deliverable_lines}\n"
             f"{missing_line}\n"
+            f"{context_block}"
             f"Inversión: {budget}.\nPlazo: {deadline}.\n\n"
             f"¿Te funciona una llamada breve esta semana para ajustar los detalles?\n\n"
             f"Saludos."
@@ -239,6 +262,7 @@ def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]
             f"Thank you for sharing the details of {project}. Based on what you "
             f"shared, I can help with:\n{deliverable_lines}\n"
             f"{missing_line}\n"
+            f"{context_block}"
             f"Investment: {budget}.\nTimeline: {deadline}.\n\n"
             f"Would a short call this week work to review the details?\n\n"
             f"Best regards"
@@ -258,6 +282,7 @@ def mock_draft(extraction: dict[str, Any], locale: str = "es") -> dict[str, Any]
             "currency": "MXN" if es else "USD",
             "notes": "Confirmar alcance y condiciones finales." if es else "Confirm final scope and terms.",
         },
+        "template": {"id": template["id"], "name": template["name"]} if template else None,
     }
 
 
@@ -266,9 +291,11 @@ def extract(
     input_text: str,
     locale: str = "es",
     extra_system: str = "",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     if settings.mock:
-        return mock_extraction(input_text, locale)
+        return mock_extraction(input_text, locale, template=template)
     lang = "es" if locale.lower().startswith("es") else "en"
     system = EXTRACTION_SYSTEM[lang]
     if extra_system:
@@ -288,9 +315,11 @@ def build_draft(
     extraction: dict[str, Any],
     locale: str = "es",
     extra_system: str = "",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     if settings.mock:
-        return mock_draft(extraction, locale)
+        return mock_draft(extraction, locale, template=template, memories=memories)
     lang = "es" if locale.lower().startswith("es") else "en"
     system = DRAFT_SYSTEM[lang]
     if extra_system:
@@ -313,11 +342,38 @@ def run_workflow(
     input_text: str,
     locale: str = "es",
     agent: dict[str, Any] | None = None,
+    template: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    extra_system = (agent.get("system_prompt") or "") if agent else ""
-    extraction = extract(settings, input_text, locale, extra_system=extra_system)
+    memories = db.list_memories()
+    lang = "es" if locale.lower().startswith("es") else "en"
+    context_parts: list[str] = []
+    if agent and agent.get("system_prompt"):
+        context_parts.append(agent["system_prompt"])
+    if template:
+        context_parts.append(template.get("prompt", {}).get(lang, ""))
+    if memories:
+        context_parts.append(
+            "Memorias guardadas:\n" + "\n".join(f"{item['key']}: {item['value']}" for item in memories)
+        )
+    extra_system = "\n\n".join(part for part in context_parts if part)
+
+    extraction = extract(
+        settings,
+        input_text,
+        locale,
+        extra_system=extra_system,
+        template=template,
+        memories=memories,
+    )
     db.save_extraction(session_id, extraction)
-    draft = build_draft(settings, extraction, locale, extra_system=extra_system)
+    draft = build_draft(
+        settings,
+        extraction,
+        locale,
+        extra_system=extra_system,
+        template=template,
+        memories=memories,
+    )
     db.save_draft(session_id, draft)
     db.add_message(session_id, "assistant", "Extracción y borrador listos.", kind="system")
     return db.get_session(session_id)

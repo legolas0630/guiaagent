@@ -6,10 +6,16 @@ const els = {
   settingsBtn: $("#settingsBtn"),
   input: $("#input"),
   agentSelect: $("#agentSelect"),
+  templateSelect: $("#templateSelect"),
   sampleBtn: $("#sampleBtn"),
   runBtn: $("#runBtn"),
   formError: $("#formError"),
   history: $("#history"),
+  memoryList: $("#memoryList"),
+  memoryForm: $("#memoryForm"),
+  memoryKey: $("#memoryKey"),
+  memoryValue: $("#memoryValue"),
+  memoryMessage: $("#memoryMessage"),
   empty: $("#empty"),
   result: $("#result"),
   sessionTitle: $("#sessionTitle"),
@@ -93,6 +99,14 @@ const I18N = {
     labelsDeadline: "Plazo",
     labelsBudget: "Presupuesto",
     labelsTone: "Tono",
+    labelsTemplate: "Plantilla",
+    memory: "Memoria",
+    memoryEmpty: "Todavía no hay memorias.",
+    memoryKey: "Clave",
+    memoryValue: "Valor",
+    saveMemory: "Guardar",
+    memorySaved: "Memoria guardada.",
+    memoryDeleted: "Memoria eliminada.",
   },
   en: {
     tagline: "Guided work, without the learning curve.",
@@ -147,6 +161,14 @@ const I18N = {
     labelsDeadline: "Deadline",
     labelsBudget: "Budget",
     labelsTone: "Tone",
+    labelsTemplate: "Template",
+    memory: "Memory",
+    memoryEmpty: "No memories yet.",
+    memoryKey: "Key",
+    memoryValue: "Value",
+    saveMemory: "Save",
+    memorySaved: "Memory saved.",
+    memoryDeleted: "Memory deleted.",
   },
 };
 
@@ -154,6 +176,8 @@ const state = {
   settings: null,
   session: null,
   agents: [],
+  templates: [],
+  memories: [],
   uiLocale: "es",
   dirty: false,
 };
@@ -225,6 +249,75 @@ async function loadAgents() {
   }
 }
 
+async function loadTemplates() {
+  try {
+    state.templates = await api("/api/templates");
+    const current = els.templateSelect.value;
+    els.templateSelect.innerHTML =
+      '<option value="">General</option>' +
+      state.templates
+        .map((template) => `<option value="${escapeHtml(template.id)}">${escapeHtml(template.name)}</option>`)
+        .join("");
+    els.templateSelect.value = current;
+  } catch (error) {
+    state.templates = [];
+  }
+}
+
+function renderMemories() {
+  if (!state.memories.length) {
+    els.memoryList.innerHTML = `<p class="muted">${escapeHtml(t("memoryEmpty"))}</p>`;
+    return;
+  }
+  els.memoryList.innerHTML = state.memories
+    .map(
+      (item, index) => `
+        <div class="memory-item">
+          <div><strong>${escapeHtml(item.key)}</strong><span>${escapeHtml(item.value)}</span></div>
+          <button class="ghost memory-delete" type="button" data-memory-index="${index}">Quitar</button>
+        </div>`,
+    )
+    .join("");
+}
+
+async function loadMemories() {
+  try {
+    state.memories = await api("/api/memories");
+    renderMemories();
+    els.memoryMessage.textContent = "";
+  } catch (error) {
+    els.memoryList.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function saveMemory(event) {
+  event.preventDefault();
+  const key = els.memoryKey.value.trim();
+  const value = els.memoryValue.value.trim();
+  if (!key || !value) return;
+  try {
+    await api("/api/memories", { method: "PUT", body: { key, value } });
+    els.memoryKey.value = "";
+    els.memoryValue.value = "";
+    els.memoryMessage.textContent = t("memorySaved");
+    await loadMemories();
+  } catch (error) {
+    els.memoryMessage.textContent = error.message;
+  }
+}
+
+async function deleteMemory(index) {
+  const item = state.memories[index];
+  if (!item) return;
+  try {
+    await api(`/api/memories/${encodeURIComponent(item.key)}`, { method: "DELETE" });
+    els.memoryMessage.textContent = t("memoryDeleted");
+    await loadMemories();
+  } catch (error) {
+    els.memoryMessage.textContent = error.message;
+  }
+}
+
 function statusLabel(status) {
   return t(`status${status.charAt(0).toUpperCase()}${status.slice(1)}`) || status;
 }
@@ -241,6 +334,7 @@ function renderExtraction(extraction) {
     [t("labelsDeadline"), extraction.deadline],
     [t("labelsBudget"), extraction.budget],
     [t("labelsTone"), extraction.tone],
+    [t("labelsTemplate"), extraction.template?.name || "General"],
   ];
   els.extraction.innerHTML = rows
     .map(
@@ -337,6 +431,7 @@ async function createSession() {
         input_text: text,
         locale: state.settings?.locale || "es",
         agent_id: els.agentSelect.value || null,
+        template_id: els.templateSelect.value || null,
       },
     });
     renderSession(session);
@@ -488,6 +583,11 @@ function bindEvents() {
     const button = event.target.closest(".history-item");
     if (button) loadSession(button.dataset.id);
   });
+  els.memoryForm.addEventListener("submit", saveMemory);
+  els.memoryList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-memory-index]");
+    if (button) deleteMemory(Number(button.dataset.memoryIndex));
+  });
 }
 
 async function init() {
@@ -497,6 +597,8 @@ async function init() {
     state.settings = await api("/api/settings");
     updateModeBadge();
     await loadAgents();
+    await loadTemplates();
+    await loadMemories();
   } catch (error) {
     els.settingsMessage.textContent = error.message;
   }

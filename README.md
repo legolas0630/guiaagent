@@ -91,6 +91,18 @@ agents and MCP hidden and the API rejecting agent/MCP management. It is aimed at
 users who want the core guided workflow with less machinery. Full mode is the
 default and is where agents, tool loops, and MCP live.
 
+## Templates and memory
+
+Templates are reusable starting points for common work: landing page,
+automation, brand site, app, research, and content/copy. Pick one on the
+Workflow page; it adds a style addendum to the extraction/draft prompt and is
+shown in the result so the choice is visible.
+
+Memories are key/value context stored locally. Add them in the Memory panel and
+they are included in the workflow prompt (and echoed in the demo draft), so
+repeated preferences such as tone, currency, or client details do not have to
+be retyped. Memories and templates work in both Full and Lite modes.
+
 ## Architecture
 
 ```text

@@ -8,7 +8,7 @@
       name="description"
       content="Guided work, without the learning curve. Client intake, drafting, and review in one place."
     />
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=6" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -41,6 +41,10 @@
           <select id="agentSelect" aria-label="Agent">
             <option value="">General Assistant</option>
           </select>
+          <label for="templateSelect">Plantilla</label>
+          <select id="templateSelect">
+            <option value="">General</option>
+          </select>
           <textarea
             id="input"
             data-i18n-placeholder="inputPlaceholder"
@@ -57,6 +61,17 @@
         <section class="panel history-panel">
           <h2 data-i18n="history">Historial</h2>
           <div id="history" class="history"></div>
+        </section>
+
+        <section class="panel memory-panel">
+          <h2>Memoria</h2>
+          <div id="memoryList" class="memory-list"></div>
+          <form id="memoryForm" class="memory-form">
+            <input id="memoryKey" placeholder="clave" aria-label="Memory key" required />
+            <input id="memoryValue" placeholder="valor" aria-label="Memory value" required />
+            <button class="ghost" type="submit">Guardar</button>
+          </form>
+          <p id="memoryMessage" class="muted"></p>
         </section>
       </aside>
 
@@ -171,6 +186,6 @@
       </div>
     </div>
 
-    <script src="/app.js?v=5"></script>
+    <script src="/app.js?v=6"></script>
   </body>
 </html>
