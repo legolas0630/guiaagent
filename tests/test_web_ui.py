@@ -22,11 +22,70 @@ def test_modal_helper_handles_escape_and_focus_trap():
     assert 'event.key !== "Tab"' in js
 
 
+def test_modal_helper_only_restores_a_real_focus_target():
+    js = read("modal.js")
+    assert "function isFocusable" in js
+    assert "element !== document.body" in js
+
+
 def test_modals_use_the_helper_in_pages():
-    assert "GuiaModal.open(els.settingsModal)" in read("app.js")
-    assert "GuiaModal.close(els.settingsModal)" in read("app.js")
-    assert "GuiaModal.open(els.agentModal)" in read("agents.js")
-    assert "GuiaModal.open(els.runModal)" in read("agents.js")
+    # Every modal open passes the element that opened it so focus returns there.
+    assert "GuiaModal.open(els.settingsModal, trigger || els.settingsBtn)" in read("app.js")
+    assert "GuiaModal.open(els.agentModal, trigger)" in read("agents.js")
+    assert "GuiaModal.open(els.runModal, trigger)" in read("agents.js")
+
+
+def test_draft_and_next_steps_have_labelled_controls():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="draftHeading"' in html, page
+        assert 'aria-labelledby="draftHeading"' in html, page
+        assert 'id="nextHeading"' in html, page
+        assert 'aria-labelledby="nextHeading"' in html, page
+
+
+def test_result_heading_is_programmatically_focusable():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert '<h2 id="sessionTitle" tabindex="-1">' in html, page
+
+
+def test_status_and_feedback_are_live_regions():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="statusBadge"' in html and 'aria-live="polite"' in html, page
+        assert 'id="draftNote"' in html and 'aria-live="polite"' in html, page
+        assert 'id="formError"' in html and 'role="alert"' in html, page
+
+
+def test_memory_inputs_have_real_labels():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'for="memoryKey"' in html, page
+        assert 'for="memoryValue"' in html, page
+        assert 'aria-label="Memory key"' not in html, page
+        assert 'aria-label="Memory value"' not in html, page
+
+
+def test_language_switch_updates_the_document_language():
+    js = read("app.js")
+    assert "document.documentElement.lang = state.uiLocale" in js
+
+
+def test_run_result_moves_focus_to_the_heading():
+    js = read("app.js")
+    assert "function focusResult()" in js
+    assert "els.sessionTitle.focus()" in js
+    assert js.count("focusResult()") >= 2
+
+
+def test_agent_page_announces_saves_and_deletes():
+    js = read("agents.js")
+    assert "function announce" in js
+    assert "function focusAgent" in js
+    assert 'data-agent-id="${escapeHtml(agent.id)}"' in js
+    assert '<h3 tabindex="-1">' in js
+    assert "openNewAgentModal" in js
 
 
 def test_keyboard_and_reduced_motion_styles_exist():
@@ -35,3 +94,11 @@ def test_keyboard_and_reduced_motion_styles_exist():
     assert "prefers-reduced-motion" in css
     assert "min-width: 0" in css
     assert "overflow-y: auto" in css
+
+
+def test_touch_targets_and_ios_zoom_are_handled():
+    css = read("styles.css")
+    assert "@media (pointer: coarse)" in css
+    assert "min-height: 44px" in css
+    assert "font-size: 16px" in css
+    assert ".memory-form .field" in css

@@ -15,7 +15,8 @@ and quality tooling.
 - [x] Per-agent run history.
 - [x] Lite mode plus a standalone quick-start page.
 - [x] Wheel packaging that includes the web UI and a Windows launcher.
-- [x] Keyboard/responsive accessibility pass and its regression tests.
+- [x] Keyboard/responsive accessibility pass plus focus management and live
+  regions, with regression tests and headless browser checks.
 - [x] Docs: changelog, status snapshot, and this roadmap (milestone 6).
 - [x] Extraction/draft evals: 16 fixtures runnable in demo mode (milestone 7).
 
@@ -56,7 +57,7 @@ and quality tooling.
 | 2 | Workflow tool loop, memory, and saved templates while keeping demo deterministic | Done | `guiaagent/workflow.py`, `templates.py`, `tests/test_templates_memory.py` |
 | 3 | Lite mode polish: standalone page, quick start, hidden agent/MCP UI | Done | `web/lite.html`, `web/app.js`, `tests/test_lite_mode.py` |
 | 4 | Packaging and Windows: wheel bundling, `start.bat`, launch checks | Done | `pyproject.toml`, `start.bat`, `tests/test_packaging.py` |
-| 5 | UI accessibility/responsive pass on workflow and agents pages | Done | `web/modal.js`, `web/styles.css`, `tests/test_web_ui.py` |
+| 5 | UI accessibility/responsive pass on workflow and agents pages, including focus return and live regions | Done | `web/modal.js`, `web/app.js`, `web/index.html`, `web/lite.html`, `web/agents.js`, `web/styles.css`, `tests/test_web_ui.py` |
 | 6 | Docs/roadmap/status and a concise CHANGELOG | Done | `CHANGELOG.md`, `docs/status.md`, `docs/roadmap.md` |
 | 7 | Extraction/draft eval fixtures runnable in demo mode, with demo fixes they exposed | Done | `guiaagent/evals.py`, `guiaagent/workflow.py`, `guiaagent/cli.py`, `tests/test_evals.py` |
 

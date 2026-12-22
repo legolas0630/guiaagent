@@ -236,13 +236,27 @@ button {
 
 .memory-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  gap: 8px;
+  gap: 10px;
   margin-top: 12px;
+}
+
+.memory-form .field {
+  display: grid;
+  gap: 5px;
+}
+
+.memory-form label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
 .memory-form input {
   min-width: 0;
+}
+
+.memory-form button {
+  justify-self: start;
 }
 
 .memory-delete {
@@ -1090,5 +1104,20 @@ textarea:focus-visible,
 
   .empty h2 {
     font-size: 24px;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }

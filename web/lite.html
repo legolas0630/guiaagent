@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=9" />
+    <link rel="stylesheet" href="/styles.css?v=10" />
   </head>
   <body data-lite="true">
     <div class="backdrop" aria-hidden="true">
@@ -78,7 +78,7 @@
             <button id="sampleBtn" class="ghost" type="button" data-i18n="sample">Usar ejemplo</button>
             <button id="runBtn" class="primary" type="button" data-i18n="run">Crear borrador</button>
           </div>
-          <p id="formError" class="error" hidden></p>
+          <p id="formError" class="error" role="alert" hidden></p>
         </section>
 
         <section class="panel history-panel">
@@ -90,9 +90,15 @@
           <h2>Memoria</h2>
           <div id="memoryList" class="memory-list"></div>
           <form id="memoryForm" class="memory-form">
-            <input id="memoryKey" placeholder="clave" aria-label="Memory key" data-i18n-placeholder="memoryKey" required />
-            <input id="memoryValue" placeholder="valor" aria-label="Memory value" data-i18n-placeholder="memoryValue" required />
-            <button class="ghost" type="submit">Guardar</button>
+            <div class="field">
+              <label for="memoryKey" data-i18n="memoryKey">Clave</label>
+              <input id="memoryKey" placeholder="clave" data-i18n-placeholder="memoryKey" required />
+            </div>
+            <div class="field">
+              <label for="memoryValue" data-i18n="memoryValue">Valor</label>
+              <input id="memoryValue" placeholder="valor" data-i18n-placeholder="memoryValue" required />
+            </div>
+            <button class="ghost" type="submit" data-i18n="saveMemory">Guardar</button>
           </form>
           <p id="memoryMessage" class="muted"></p>
         </section>
@@ -112,9 +118,9 @@
           <div class="result-head">
             <div>
               <span class="eyebrow" data-i18n="resultEyebrow">Sesión en revisión</span>
-              <h2 id="sessionTitle">—</h2>
+              <h2 id="sessionTitle" tabindex="-1">—</h2>
             </div>
-            <span id="statusBadge" class="status">—</span>
+            <span id="statusBadge" class="status" aria-live="polite">—</span>
           </div>
 
           <div class="steps">
@@ -138,23 +144,28 @@
             <article class="step">
               <div class="step-num">2</div>
               <div class="step-body">
-                <h3 data-i18n="draftReady">Borrador listo</h3>
-                <textarea id="draft" rows="14" spellcheck="true"></textarea>
+                <h3 id="draftHeading" data-i18n="draftReady">Borrador listo</h3>
+                <textarea
+                  id="draft"
+                  rows="14"
+                  spellcheck="true"
+                  aria-labelledby="draftHeading"
+                ></textarea>
                 <div class="row">
                   <button id="copyBtn" class="ghost" type="button" data-i18n="copy">Copiar</button>
                   <button id="saveBtn" class="ghost" type="button" data-i18n="save">Guardar cambios</button>
                   <button id="approveBtn" class="primary" type="button" data-i18n="approve">Aprobar</button>
                   <button id="exportBtn" class="ghost" type="button" data-i18n="export">Exportar</button>
                 </div>
-                <p id="draftNote" class="muted"></p>
+                <p id="draftNote" class="muted" aria-live="polite"></p>
               </div>
             </article>
 
             <article class="step">
               <div class="step-num">3</div>
               <div class="step-body">
-                <h3 data-i18n="next">Siguiente paso</h3>
-                <ul id="nextSteps" class="next-steps"></ul>
+                <h3 id="nextHeading" data-i18n="next">Siguiente paso</h3>
+                <ul id="nextSteps" class="next-steps" aria-labelledby="nextHeading"></ul>
                 <p class="muted" data-i18n="nothingSent">
                   Nada se envió automáticamente. Revisa y aprueba tú.
                 </p>
@@ -208,7 +219,7 @@
       </div>
     </div>
 
-    <script src="/modal.js?v=1"></script>
-    <script src="/app.js?v=9"></script>
+    <script src="/modal.js?v=2"></script>
+    <script src="/app.js?v=10"></script>
   </body>
 </html>

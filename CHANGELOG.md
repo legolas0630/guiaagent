@@ -21,12 +21,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   localized (`Entregas` vs `Deliverables`); weekday deadlines such as "Friday"
   are recognized.
 
+### Accessibility and focus management (milestone 5)
+
+- Modals restore focus to the control that opened them. Opening without a
+  trigger no longer falls back to `<body>` when that element is gone.
+- The workflow moves focus to the session heading after a new run or after a
+  history item is loaded, so keyboard and screen-reader users land on the
+  result instead of hunting for it.
+- The draft and "next step" list are labelled by their headings. The status
+  badge, draft notes, and form errors are live regions (`role="alert"` for
+  errors). The memory form uses real labels and localised delete actions.
+  Switching language updates `<html lang>`.
+- The agents page announces saves and deletes, moves focus to the saved
+  agent's heading, and returns focus to the Run button when the run modal
+  closes.
+- Touch targets are 44px and form text is 16px on coarse pointers, which also
+  prevents iOS zoom-on-focus.
+
 ### Verified
 
-- `uv run pytest -q`: 39 passed, including `tests/test_evals.py`.
+- `uv run pytest -q`: **48 passed**, including `tests/test_web_ui.py`.
 - `uv run guiaagent evals`: 16/16 fixtures pass, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.
+- Headless browser checks: Escape restores focus to `#newAgentBtn`, the Run
+  button, and `#settingsBtn`; after creating a session focus is on
+  `#sessionTitle`; switching to English sets `lang="en"` and translates the
+  draft heading and memory labels; zero console errors on a clean full-mode
+  agents load.
 
 ## 0.1.0 — initial harness slice
 

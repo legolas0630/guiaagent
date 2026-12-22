@@ -21,16 +21,20 @@ tree on `main`, not a plan.
 | MCP stdio and HTTP | Implemented and tested with a local fake server |
 | Packaging (wheel bundles `web/`) and Windows `start.bat` | Implemented, covered by packaging/launch tests |
 | Keyboard/responsive a11y pass on workflow and agents pages | Done, with regression tests |
+| Accessibility/focus pass: labelled controls, live regions, focus return on modal close, focus to result, 44px touch targets | Done, with regression tests and headless browser checks |
 
 ## Verification
 
-- `uv run pytest -q`: **39 passed**.
+- `uv run pytest -q`: **48 passed**.
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.
 - Tree clean and `main` in sync with `origin/main` after each committed change.
-- Headless browser checks (milestone 5): modal focus trap and return, Escape
-  close, zero console errors on Lite/Agents, no horizontal overflow at 390px.
+- Headless browser checks (milestone 5): modal focus trap and return to the
+  opening control (`#newAgentBtn`, the Run button, `#settingsBtn`), Escape
+  close, focus on `#sessionTitle` after a new run, `lang="en"` after switching
+  languages, translated labels, zero console errors on a clean full-mode agents
+  load, no horizontal overflow at 390px.
 
 ## How to reproduce
 
@@ -62,8 +66,7 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 
 ## Next
 
-Milestone 6 (this run) adds the changelog and this status/roadmap pair. Milestone
-7 adds 16 extraction/draft fixtures runnable in demo mode. After that, the
-highest-value next step is a real-provider end-to-end check, since it is the
-only remaining gap that can change product behavior rather than only packaging,
-docs, or demo-path quality.
+Milestone 7 adds 16 extraction/draft fixtures runnable in demo mode. After
+that, the highest-value next step is a real-provider end-to-end check, since
+it is the only remaining gap that can change product behavior rather than only
+packaging, docs, or demo-path quality.

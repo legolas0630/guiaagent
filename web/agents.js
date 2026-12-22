@@ -43,6 +43,7 @@ const els = {
   runTranscript: $("#runTranscript"),
   refreshHistory: $("#refreshHistory"),
   runHistory: $("#runHistory"),
+  agentsStatus: $("#agentsStatus"),
 };
 
 let agents = [];
@@ -57,6 +58,10 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function announce(message) {
+  if (els.agentsStatus) els.agentsStatus.textContent = message;
 }
 
 async function api(path, options = {}) {
@@ -107,9 +112,9 @@ function renderAgents() {
       const tools = agent.tools?.length || 0;
       const mcps = agent.mcp_servers?.length || 0;
       return `
-        <article class="agent-card">
+        <article class="agent-card" data-agent-id="${escapeHtml(agent.id)}">
           <div class="agent-card-head">
-            <h3>${escapeHtml(agent.name)}</h3>
+            <h3 tabindex="-1">${escapeHtml(agent.name)}</h3>
             <span class="mini-badge">${agent.is_preset ? "Preset" : "Custom"}</span>
           </div>
           <p>${escapeHtml(agent.description || "No description.")}</p>
@@ -174,7 +179,7 @@ function renderAgentMcpOptions() {
     .join("");
 }
 
-function openAgentModal(agent = null) {
+function openAgentModal(agent = null, trigger = null) {
   els.agentId.value = agent?.id || "";
   els.agentModalTitle.textContent = agent ? "Edit agent" : "New agent";
   els.agentName.value = agent?.name || "";
@@ -189,7 +194,11 @@ function openAgentModal(agent = null) {
     box.checked = selected.has(box.value);
   });
   els.agentMessage.textContent = "";
-  GuiaModal.open(els.agentModal);
+  GuiaModal.open(els.agentModal, trigger);
+}
+
+function openNewAgentModal() {
+  openAgentModal(null, els.newAgentBtn);
 }
 
 function closeAgentModal() {
@@ -198,6 +207,7 @@ function closeAgentModal() {
 
 async function saveAgent(event) {
   event.preventDefault();
+  const agentId = els.agentId.value;
   const tools = [...document.querySelectorAll('#agentForm input[type="checkbox"][value^="guia_"]')]
     .filter((box) => box.checked)
     .map((box) => box.value);
@@ -213,16 +223,26 @@ async function saveAgent(event) {
     mcp_servers: mcpServers,
   };
   try {
-    if (els.agentId.value) {
-      await api(`/api/agents/${els.agentId.value}`, { method: "PATCH", body: payload });
+    if (agentId) {
+      await api(`/api/agents/${agentId}`, { method: "PATCH", body: payload });
     } else {
       await api("/api/agents", { method: "POST", body: payload });
     }
     closeAgentModal();
     await loadAgents();
+    if (agentId) focusAgent(agentId);
+    else announce("Agent created.");
   } catch (error) {
     els.agentMessage.textContent = error.message;
   }
+}
+
+function focusAgent(agentId) {
+  const card = Array.from(els.agentGrid.querySelectorAll(".agent-card")).find(
+    (node) => node.dataset.agentId === agentId,
+  );
+  const heading = card?.querySelector("h3");
+  if (heading) heading.focus();
 }
 
 async function deleteAgent(agentId) {
@@ -230,6 +250,8 @@ async function deleteAgent(agentId) {
   try {
     await api(`/api/agents/${agentId}`, { method: "DELETE" });
     await loadAgents();
+    announce("Agent deleted.");
+    els.newAgentBtn.focus();
   } catch (error) {
     alert(error.message);
   }
@@ -290,7 +312,7 @@ async function importAgentFile(file) {
   }
 }
 
-function openRunModal(agentId) {
+function openRunModal(agentId, trigger = null) {
   const agent = agents.find((item) => item.id === agentId);
   if (!agent) return;
   els.runAgentId.value = agent.id;
@@ -302,7 +324,7 @@ function openRunModal(agentId) {
   els.runMessage.textContent = "";
   els.runHistory.innerHTML = "";
   loadRunHistory(agent.id);
-  GuiaModal.open(els.runModal);
+  GuiaModal.open(els.runModal, trigger);
 }
 
 function closeRunModal() {
@@ -437,7 +459,7 @@ async function deleteMcp(serverId) {
 }
 
 function bindEvents() {
-  els.newAgentBtn.addEventListener("click", () => openAgentModal());
+  els.newAgentBtn.addEventListener("click", openNewAgentModal);
   els.exportAllBtn.addEventListener("click", exportAllAgents);
   els.importBtn.addEventListener("click", () => els.importFile.click());
   els.importFile.addEventListener("change", () => {
@@ -450,7 +472,7 @@ function bindEvents() {
   els.agentForm.addEventListener("submit", saveAgent);
   els.agentGrid.addEventListener("click", (event) => {
     const run = event.target.closest("[data-run]");
-    if (run) return openRunModal(run.dataset.run);
+    if (run) return openRunModal(run.dataset.run, run);
     const exportBtn = event.target.closest("[data-export]");
     if (exportBtn) return exportSingleAgent(exportBtn.dataset.export);
     const del = event.target.closest("[data-delete]");

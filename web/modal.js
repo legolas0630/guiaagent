@@ -9,9 +9,13 @@
     ).filter((el) => el.getClientRects().length > 0);
   }
 
+  function isFocusable(element) {
+    return element && element !== document.body && element.getClientRects().length > 0;
+  }
+
   function open(modal, trigger) {
     if (!modal) return;
-    lastFocused = trigger || document.activeElement;
+    lastFocused = isFocusable(trigger) ? trigger : document.activeElement;
     modal.classList.remove("hidden");
     const target = focusables(modal)[0] || modal;
     if (target !== modal) modal.setAttribute("tabindex", "-1");
@@ -21,7 +25,7 @@
   function close(modal) {
     if (!modal || modal.classList.contains("hidden")) return;
     modal.classList.add("hidden");
-    if (lastFocused && document.contains(lastFocused)) lastFocused.focus();
+    if (isFocusable(lastFocused)) lastFocused.focus();
     lastFocused = null;
   }
 

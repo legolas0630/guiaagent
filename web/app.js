@@ -113,6 +113,7 @@ const I18N = {
     memoryKey: "Clave",
     memoryValue: "Valor",
     saveMemory: "Guardar",
+    memoryDelete: "Quitar",
     memorySaved: "Memoria guardada.",
     memoryDeleted: "Memoria eliminada.",
     quickStart: "Cómo funciona",
@@ -183,6 +184,7 @@ const I18N = {
     memoryKey: "Key",
     memoryValue: "Value",
     saveMemory: "Save",
+    memoryDelete: "Remove",
     memorySaved: "Memory saved.",
     memoryDeleted: "Memory deleted.",
     quickStart: "How it works",
@@ -234,6 +236,7 @@ async function api(path, options = {}) {
 
 function applyStaticTexts() {
   const dict = I18N[state.uiLocale] || I18N.es;
+  document.documentElement.lang = state.uiLocale;
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     const value = dict[element.dataset.i18n];
     if (value) element.textContent = value;
@@ -302,7 +305,7 @@ function renderMemories() {
       (item, index) => `
         <div class="memory-item">
           <div><strong>${escapeHtml(item.key)}</strong><span>${escapeHtml(item.value)}</span></div>
-          <button class="ghost memory-delete" type="button" data-memory-index="${index}">Quitar</button>
+          <button class="ghost memory-delete" type="button" data-memory-index="${index}">${escapeHtml(t("memoryDelete"))}</button>
         </div>`,
     )
     .join("");
@@ -354,6 +357,10 @@ function statusLabel(status) {
 function showFormError(message) {
   els.formError.textContent = message;
   els.formError.hidden = !message;
+}
+
+function focusResult() {
+  if (els.sessionTitle && document.contains(els.sessionTitle)) els.sessionTitle.focus();
 }
 
 function renderExtraction(extraction) {
@@ -439,6 +446,7 @@ async function loadSession(id) {
   try {
     const session = await api(`/api/sessions/${id}`);
     renderSession(session);
+    focusResult();
   } catch (error) {
     showFormError(error.message);
   }
@@ -466,6 +474,7 @@ async function createSession() {
     });
     renderSession(session);
     await loadHistory();
+    focusResult();
   } catch (error) {
     showFormError(error.message);
   } finally {
@@ -535,7 +544,7 @@ async function exportDraft() {
   }
 }
 
-function openSettings() {
+function openSettings(trigger) {
   els.baseUrl.value = state.settings?.base_url || "";
   els.model.value = state.settings?.model || "";
   els.apiKey.value = "";
@@ -546,7 +555,7 @@ function openSettings() {
   if (els.modeSelect) els.modeSelect.value = state.settings?.mode || "lite";
   els.mockToggle.checked = Boolean(state.settings?.mock);
   els.settingsMessage.textContent = "";
-  GuiaModal.open(els.settingsModal);
+  GuiaModal.open(els.settingsModal, trigger || els.settingsBtn);
 }
 
 function closeSettings() {
@@ -595,7 +604,7 @@ function bindEvents() {
     state.uiLocale = state.uiLocale === "es" ? "en" : "es";
     applyStaticTexts();
   });
-  els.settingsBtn.addEventListener("click", openSettings);
+  els.settingsBtn.addEventListener("click", () => openSettings(els.settingsBtn));
   els.closeSettings.addEventListener("click", closeSettings);
   els.settingsModal.addEventListener("click", (event) => {
     if (event.target === els.settingsModal) closeSettings();
