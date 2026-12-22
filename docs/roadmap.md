@@ -22,12 +22,18 @@ and quality tooling.
 - [x] Workflow context files: bounded read-only workspace inputs for intake and
   drafting, with per-file and per-run caps, traversal blocking, and per-file
   reporting for missing paths.
+- [x] Real-provider adapter exercised end to end against a local
+  OpenAI-compatible mock (HTTP path, auth/model passthrough, 500 mapping,
+  invalid-JSON retry, empty content); a live external endpoint remains a
+  manual check.
 
 ## Next (v0.2)
 
-1. **Real-provider end-to-end check.** Manual and scripted run against a live
+1. **Live-provider check.** Manual and scripted run against a real
    OpenAI-compatible endpoint, including failure and timeout paths, so the
-   provider adapter claim is backed by execution.
+   provider claim is backed by an external execution. The adapter itself is
+   already covered offline by `tests/test_real_provider.py`; this is the live
+   follow-up.
 2. **Better approval UX.** Diff preview for writes, per-file or per-tool
    granularity, and an audit view that explains what was approved.
 3. **More workflows.** Scoping, quote comparison, follow-up sequences, and

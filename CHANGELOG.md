@@ -19,6 +19,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   were used in the draft and in the "What I heard" panel.
 - The workflow and lite pages expose a context-files field (comma/newline
   separated, read-only) and show the number of files read versus requested.
+- The real OpenAI-compatible adapter is exercised end to end against a local
+  chat-completions mock: extraction and drafting over HTTP, bearer auth and
+  model passthrough, a provider HTTP 500 mapped to a 502 with an errored
+  session, one retry on invalid JSON, and empty-content failure. No API key or
+  external endpoint is needed, and demo output is untouched.
 
 ### Added
 

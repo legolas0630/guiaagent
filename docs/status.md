@@ -9,7 +9,7 @@ tree on `main`, not a plan.
 | --- | --- |
 | Guided workflow (extract, draft, review, approve/export) | Working |
 | Demo mode (mock extraction/drafting) | Working, no key, no network |
-| Real OpenAI-compatible provider | Implemented, not end-to-end tested |
+| Real OpenAI-compatible provider | Adapter exercised end to end against a local OpenAI-compatible mock (HTTP path, auth/model passthrough, 500 mapping, invalid-JSON retry, empty content); a live external endpoint is still manual |
 | 25 presets + custom agents | Working |
 | Tool loop with workspace boundary and approval-gated writes | Working, covered by tests |
 | Agent JSON import/export with ID validation | Working, covered by tests |
@@ -26,7 +26,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **58 passed**.
+- `uv run pytest -q`: **63 passed** (5 new real-provider adapter tests).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.
