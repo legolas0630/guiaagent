@@ -75,6 +75,7 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 ## Next
 
 Milestone 7 added 16 extraction/draft fixtures runnable in demo mode and a
-local-mock real-provider suite, including the agent tool loop. The next
-highest-value step is a live external provider check with a real key, then a
-packaging/desktop-wrapper pass.
+local-mock real-provider suite, including the agent tool loop. Packaging and
+the `guiaagent-lite` launcher are now covered by tests. The next highest-value
+step is a live external provider check with a real key, then more workflow
+features.
