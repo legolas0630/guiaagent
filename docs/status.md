@@ -9,7 +9,7 @@ tree on `main`, not a plan.
 | --- | --- |
 | Guided workflow (extract, draft, review, approve/export) | Working |
 | Demo mode (mock extraction/drafting) | Working, no key, no network |
-| Real OpenAI-compatible provider | Adapter and agent tool loop exercised end to end against a local OpenAI-compatible mock: extraction/draft HTTP, auth/model passthrough, 500 mapping, invalid-JSON retry, empty content, and a `guia_read_file` tool call with a final answer. A live external endpoint is still manual |
+| Real OpenAI-compatible provider | Adapter and agent tool loop exercised end to end against a local OpenAI-compatible mock: extraction/draft HTTP, auth/model passthrough, 500 mapping, invalid-JSON retry, empty content, one clear 502 when invalid JSON repeats, and a `guia_read_file` tool call with a final answer. Transport failures are not retried and a hung endpoint is cut off by a named 90s timeout (shortened in tests). A live external endpoint is still manual |
 | 25 presets + custom agents | Working |
 | Tool loop with workspace boundary and approval-gated writes | Working, covered by tests |
 | Agent JSON import/export with ID validation | Working, covered by tests |
@@ -26,7 +26,9 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **64 passed** (6 real-provider adapter tests, including the agent tool loop).
+- `uv run pytest -q`: **66 passed** (8 real-provider adapter tests,
+  including the agent tool loop, the malformed-JSON-twice 502, and the
+  read-timeout 502).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.

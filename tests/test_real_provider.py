@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -80,6 +81,7 @@ class _ProviderHandler(BaseHTTPRequestHandler):
             "model": request.get("model"),
             "authorization": self.headers.get("authorization"),
             "has_tools": "tools" in request,
+            "temperature": request.get("temperature"),
             "tool_calls": False,
             "user": user,
             "status": 200,
@@ -87,6 +89,13 @@ class _ProviderHandler(BaseHTTPRequestHandler):
 
         if self.server.mode == "http_error":  # type: ignore[attr-defined]
             self._send(500, {"error": {"message": "provider exploded"}})
+            return
+
+        if self.server.mode == "slow":  # type: ignore[attr-defined]
+            # Hold the response open past a shortened client timeout so the
+            # test exercises the real read-timeout path, not a stubbed error.
+            self.server.requests.append(request_log)  # type: ignore[attr-defined]
+            time.sleep(0.8)
             return
 
         if request.get("tools") and not has_tool_result:
@@ -129,6 +138,8 @@ class _ProviderHandler(BaseHTTPRequestHandler):
             content = json.dumps(DRAFT if is_draft else EXTRACTION)
         if self.server.mode == "empty":  # type: ignore[attr-defined]
             content = ""
+        elif self.server.mode == "malformed_always":  # type: ignore[attr-defined]
+            content = "this is not JSON"
         elif self.server.mode == "malformed_once" and not self.server.retried:  # type: ignore[attr-defined]
             self.server.retried = True  # type: ignore[attr-defined]
             content = "this is not JSON"
@@ -292,3 +303,34 @@ def test_real_provider_agent_tool_loop(client, provider, tmp_path):
     assert len(provider.requests) == 2
     assert provider.requests[0]["has_tools"] is True
     assert provider.requests[0]["tool_calls"] is True
+
+
+def test_real_provider_malformed_json_twice_returns_clear_502(client, provider):
+    provider.mode = "malformed_always"
+
+    response = client.post("/api/sessions", json={"input_text": _sample()})
+
+    assert response.status_code == 502
+    detail = response.json()["detail"]
+    assert "did not return valid JSON after one retry" in detail
+    # The raw json error must not leak to the UI.
+    assert "Expecting value" not in detail
+    # One malformed extraction, its temperature-0 retry; the draft never runs.
+    assert len(provider.requests) == 2
+    assert provider.requests[0]["temperature"] == 0.2
+    assert provider.requests[1]["temperature"] == 0
+    assert "not valid JSON" in provider.requests[1]["user"]
+    sessions = client.get("/api/sessions").json()
+    assert any(session["status"] == "error" for session in sessions)
+
+
+def test_real_provider_timeout_returns_502_without_retry(client, provider, monkeypatch):
+    provider.mode = "slow"
+    monkeypatch.setattr(llm_module, "REQUEST_TIMEOUT", 0.3)
+
+    response = client.post("/api/sessions", json={"input_text": _sample()})
+
+    assert response.status_code == 502
+    assert "Could not reach the model provider" in response.json()["detail"]
+    # A transport failure is not retried; only malformed JSON is.
+    assert len(provider.requests) == 1

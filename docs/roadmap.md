@@ -24,8 +24,9 @@ and quality tooling.
   reporting for missing paths.
 - [x] Real-provider adapter exercised end to end against a local
   OpenAI-compatible mock (HTTP path, auth/model passthrough, 500 mapping,
-  invalid-JSON retry, empty content); a live external endpoint remains a
-  manual check.
+  invalid-JSON retry, empty content, and one clear 502 when invalid JSON
+  repeats; a hung provider is cut off by a named 90s timeout, not retried);
+  a live external endpoint remains a manual check.
 
 ## Next (v0.2)
 

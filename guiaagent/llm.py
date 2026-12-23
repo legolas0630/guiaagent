@@ -21,6 +21,11 @@ class LLMError(RuntimeError):
     pass
 
 
+#: Per-request budget for the provider. Kept named so tests can shorten it and
+#: so a hung endpoint can never pin the UI request open indefinitely.
+REQUEST_TIMEOUT = 90.0
+
+
 def _snippet(text: str, limit: int = 400) -> str:
     text = text.strip().replace("\n", " ")
     return text[:limit] + ("…" if len(text) > limit else "")
@@ -57,7 +62,9 @@ def _post_chat(
     }
 
     try:
-        response = httpx.post(url, json=payload, headers=headers, timeout=90.0)
+        response = httpx.post(
+            url, json=payload, headers=headers, timeout=REQUEST_TIMEOUT
+        )
     except httpx.HTTPError as exc:
         raise LLMError(f"Could not reach the model provider: {exc}") from exc
 
@@ -131,6 +138,25 @@ def _loads_json(raw: str) -> dict[str, Any]:
     return data
 
 
+def _json_object(
+    settings: Settings,
+    system: str,
+    user: str,
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 2500,
+) -> dict[str, Any] | None:
+    """One chat attempt parsed as a JSON object, or None if the body is not JSON.
+
+    Only malformed bodies are retryable. Provider errors and empty answers are
+    raised as-is: retrying them would just repeat the failure or the wait.
+    """
+    try:
+        return _loads_json(chat(settings, system, user, temperature=temperature, max_tokens=max_tokens))
+    except json.JSONDecodeError:
+        return None
+
+
 def chat_json(
     settings: Settings,
     system: str,
@@ -139,11 +165,14 @@ def chat_json(
     temperature: float = 0.2,
     max_tokens: int = 2500,
 ) -> dict[str, Any]:
-    try:
-        return _loads_json(chat(settings, system, user, temperature=temperature, max_tokens=max_tokens))
-    except (LLMError, json.JSONDecodeError):
-        retry_user = (
-            user
-            + "\n\nYour previous answer was not valid JSON. Reply with exactly one JSON object and nothing else."
-        )
-        return _loads_json(chat(settings, system, retry_user, temperature=0, max_tokens=max_tokens))
+    data = _json_object(settings, system, user, temperature=temperature, max_tokens=max_tokens)
+    if data is not None:
+        return data
+    retry_user = (
+        user
+        + "\n\nYour previous answer was not valid JSON. Reply with exactly one JSON object and nothing else."
+    )
+    data = _json_object(settings, system, retry_user, temperature=0, max_tokens=max_tokens)
+    if data is None:
+        raise LLMError("The model did not return valid JSON after one retry.")
+    return data

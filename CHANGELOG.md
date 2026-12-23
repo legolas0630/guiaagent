@@ -24,7 +24,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   model passthrough, a provider HTTP 500 mapped to a 502 with an errored
   session, one retry on invalid JSON, empty-content failure, and an agent tool
   loop where the mock returns a `guia_read_file` tool call and a final answer.
-  No API key or external endpoint is needed, and demo output is untouched.
+  Invalid JSON twice now surfaces one clear error instead of a raw parser
+  message, transport failures are not retried, and a hung endpoint is cut off
+  by the named request timeout (90s, shortened in tests). No API key or
+  external endpoint is needed, and demo output is untouched.
+
+### Fixed
+
+- `chat_json` leaked a raw `json.JSONDecodeError` ("Expecting value: ...") when
+  a provider returned invalid JSON twice. Retry exhaustion is now one clear
+  `LLMError` ("The model did not return valid JSON after one retry.") mapped to
+  a 502. Only malformed bodies are retried: provider errors and empty answers
+  surface immediately instead of being sent twice. The request timeout is now
+  a named `REQUEST_TIMEOUT` (90s) instead of an inline literal, and the
+  timeout path is covered by a test that holds the local provider open past a
+  shortened client timeout.
 
 ### Added
 
