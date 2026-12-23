@@ -74,28 +74,66 @@ class _ProviderHandler(BaseHTTPRequestHandler):
             "",
         )
         is_draft = "EXTRACTION:" in user
+        has_tool_result = any(message.get("role") == "tool" for message in messages)
+        request_log = {
+            "path": self.path,
+            "model": request.get("model"),
+            "authorization": self.headers.get("authorization"),
+            "has_tools": "tools" in request,
+            "tool_calls": False,
+            "user": user,
+            "status": 200,
+        }
 
         if self.server.mode == "http_error":  # type: ignore[attr-defined]
             self._send(500, {"error": {"message": "provider exploded"}})
             return
 
-        content = json.dumps(DRAFT if is_draft else EXTRACTION)
+        if request.get("tools") and not has_tool_result:
+            self.server.requests.append({**request_log, "tool_calls": True})
+            self._send(
+                200,
+                {
+                    "id": "chatcmpl-mock-tool",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": request.get("model"),
+                    "choices": [
+                        {
+                            "index": 0,
+                            "message": {
+                                "role": "assistant",
+                                "content": None,
+                                "tool_calls": [
+                                    {
+                                        "id": "call_1",
+                                        "type": "function",
+                                        "function": {
+                                            "name": "guia_read_file",
+                                            "arguments": json.dumps({"path": "brief.txt"}),
+                                        },
+                                    }
+                                ],
+                            },
+                            "finish_reason": "tool_calls",
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                },
+            )
+            return
+
+        if has_tool_result:
+            content = "Final answer from mock provider."
+        else:
+            content = json.dumps(DRAFT if is_draft else EXTRACTION)
         if self.server.mode == "empty":  # type: ignore[attr-defined]
             content = ""
         elif self.server.mode == "malformed_once" and not self.server.retried:  # type: ignore[attr-defined]
             self.server.retried = True  # type: ignore[attr-defined]
             content = "this is not JSON"
 
-        self.server.requests.append(  # type: ignore[attr-defined]
-            {
-                "path": self.path,
-                "model": request.get("model"),
-                "authorization": self.headers.get("authorization"),
-                "has_tools": "tools" in request,
-                "user": user,
-                "status": 200,
-            }
-        )
+        self.server.requests.append(request_log)
         self._send(
             200,
             {
@@ -218,3 +256,39 @@ def test_real_provider_settings_test_uses_http(client, provider):
     assert response.json()["ok"] is True
     assert len(provider.requests) == 1
     assert provider.requests[0]["authorization"] == "Bearer test-key"
+
+
+def test_real_provider_agent_tool_loop(client, provider, tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "brief.txt").write_text("Muestra real para la herramienta.", encoding="utf-8")
+
+    created = client.post(
+        "/api/agents",
+        json={
+            "name": "Real Reader",
+            "description": "Reads the real brief.",
+            "system_prompt": "Read the brief and answer.",
+            "tools": ["guia_read_file"],
+        },
+    )
+    assert created.status_code == 200
+    agent = created.json()
+
+    response = client.post(
+        f"/api/agents/{agent['id']}/run",
+        json={
+            "message": "Read the brief and answer.",
+            "workspace_root": str(workspace),
+            "allow_writes": False,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["status"] == "completed"
+    assert data["response"] == "Final answer from mock provider."
+    assert any(item.get("role") == "tool" for item in data["transcript"])
+    assert len(provider.requests) == 2
+    assert provider.requests[0]["has_tools"] is True
+    assert provider.requests[0]["tool_calls"] is True

@@ -22,8 +22,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The real OpenAI-compatible adapter is exercised end to end against a local
   chat-completions mock: extraction and drafting over HTTP, bearer auth and
   model passthrough, a provider HTTP 500 mapped to a 502 with an errored
-  session, one retry on invalid JSON, and empty-content failure. No API key or
-  external endpoint is needed, and demo output is untouched.
+  session, one retry on invalid JSON, empty-content failure, and an agent tool
+  loop where the mock returns a `guia_read_file` tool call and a final answer.
+  No API key or external endpoint is needed, and demo output is untouched.
 
 ### Added
 
@@ -58,7 +59,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Verified
 
-- `uv run pytest -q`: **48 passed**, including `tests/test_web_ui.py`.
+- `uv run pytest -q`: **64 passed**, including `tests/test_web_ui.py` and the
+  real-provider tool-loop test.
 - `uv run guiaagent evals`: 16/16 fixtures pass, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.

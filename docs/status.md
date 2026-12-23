@@ -9,7 +9,7 @@ tree on `main`, not a plan.
 | --- | --- |
 | Guided workflow (extract, draft, review, approve/export) | Working |
 | Demo mode (mock extraction/drafting) | Working, no key, no network |
-| Real OpenAI-compatible provider | Adapter exercised end to end against a local OpenAI-compatible mock (HTTP path, auth/model passthrough, 500 mapping, invalid-JSON retry, empty content); a live external endpoint is still manual |
+| Real OpenAI-compatible provider | Adapter and agent tool loop exercised end to end against a local OpenAI-compatible mock: extraction/draft HTTP, auth/model passthrough, 500 mapping, invalid-JSON retry, empty content, and a `guia_read_file` tool call with a final answer. A live external endpoint is still manual |
 | 25 presets + custom agents | Working |
 | Tool loop with workspace boundary and approval-gated writes | Working, covered by tests |
 | Agent JSON import/export with ID validation | Working, covered by tests |
@@ -26,7 +26,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **63 passed** (5 new real-provider adapter tests).
+- `uv run pytest -q`: **64 passed** (6 real-provider adapter tests, including the agent tool loop).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.
@@ -58,11 +58,8 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 
 ## Known gaps
 
-- **Real-provider path is untested end to end.** Unit tests mock the LLM client.
-  A manual run with a live key is still needed before claiming the provider
-  adapter works in practice.
-- **No demo-mode evals for the agent tool loop.** Evals cover extraction and
-  drafting only; tool-loop behavior is covered by unit tests with a fake model.
+- **Live external provider is untested.** Local-mock tests cover the adapter and agent tool loop; a manual run with a real key is still needed before claiming the provider works against a live endpoint.
+- **No demo-mode evals for the agent tool loop.** Evals cover extraction and drafting only; the real-provider tool loop is covered by the local mock test.
 - **Demo context use is narrow.** Demo mode reads context files only to fill
   budget/deadline gaps and to list them in the draft; richer semantic use of
   document bodies needs a real model.
@@ -75,7 +72,7 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 
 ## Next
 
-Milestone 7 adds 16 extraction/draft fixtures runnable in demo mode. After
-that, the highest-value next step is a real-provider end-to-end check, since
-it is the only remaining gap that can change product behavior rather than only
-packaging, docs, or demo-path quality.
+Milestone 7 added 16 extraction/draft fixtures runnable in demo mode and a
+local-mock real-provider suite, including the agent tool loop. The next
+highest-value step is a live external provider check with a real key, then a
+packaging/desktop-wrapper pass.
