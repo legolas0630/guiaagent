@@ -19,10 +19,10 @@ from .evals import run_evals
 from .workflow import run_workflow
 
 
-def _serve(args: argparse.Namespace) -> None:
+def _serve(args: argparse.Namespace, *, lite: bool = False) -> None:
     host = args.host
     port = args.port
-    url = f"http://{host}:{port}"
+    url = f"http://{host}:{port}/lite.html" if lite else f"http://{host}:{port}"
     if not args.no_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     print(f"GuiaAgent is running at {url}")
@@ -35,7 +35,15 @@ def _serve_lite(args: argparse.Namespace) -> None:
     settings.mode = "lite"
     save_settings(settings)
     print("Lite mode enabled: agents and MCP are hidden.")
-    _serve(args)
+    _serve(args, lite=True)
+
+
+def main_lite() -> None:
+    parser = argparse.ArgumentParser(prog="guiaagent-lite")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--no-browser", action="store_true")
+    _serve_lite(parser.parse_args())
 
 
 def _run(args: argparse.Namespace) -> None:

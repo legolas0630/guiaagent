@@ -18,6 +18,7 @@ dev = [
 
 [project.scripts]
 guiaagent = "guiaagent.cli:main"
+guiaagent-lite = "guiaagent.cli:main_lite"
 
 [build-system]
 requires = ["hatchling"]

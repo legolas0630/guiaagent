@@ -21,9 +21,10 @@ uv sync
 uv run guiaagent serve
 ```
 
-Lite/barebones: `uv run guiaagent serve --lite`, then open
-`http://127.0.0.1:8765/lite.html` for the standalone quick-start page (no agent
-or MCP UI).
+Lite/barebones: `uv run guiaagent-lite` (opens `/lite.html`), or
+`uv run guiaagent serve --lite`. Windows: `start-lite.bat` for the standalone
+quick-start page; `start.bat lite` also works. The full harness opens
+`http://127.0.0.1:8765/`.
 
 Open the URL it prints (usually `http://127.0.0.1:8765`).
 
@@ -54,9 +55,14 @@ guiaagent serve
 
 `start.bat` is the Windows launcher: it uses `uv run` when uv is available and
 falls back to an installed `guiaagent` command, and `start.bat lite` starts the
-barebones workflow. If neither is present it prints the install step instead of
-failing silently. The launcher also refuses to run when `web\index.html` is
-missing, rather than starting a server with no interface.
+barebones workflow. `start-lite.bat` is a dedicated Lite launcher, and
+`guiaagent-lite` is the matching console command; both open `/lite.html`. If
+neither is present it prints the install step instead of failing silently. The
+launcher also refuses to run when `web\index.html` is missing, rather than
+starting a server with no interface.
+
+See [docs/packaging.md](docs/packaging.md) for wheel/venv checks, portable data
+paths, and Tauri/Electron wrapper notes.
 
 Data stays local: `%USERPROFILE%\.guiaagent` by default, or a portable folder
 when `GUIAAGENT_HOME` is set. The console entry point is `guiaagent`; the server

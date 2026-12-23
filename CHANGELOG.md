@@ -24,6 +24,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   normalized, duplicate/builtin IDs conflict, and prompts are validated for
   `es`/`en` length and type. Saved templates resolve exactly like built-ins
   and can drive demo sessions deterministically.
+- `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
+  and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
+  data paths, and Tauri/Electron wrapper notes. The packaging test installs the
+  wheel and verifies both `guiaagent` and `guiaagent-lite`.
 - The real OpenAI-compatible adapter is exercised end to end against a local
   chat-completions mock: extraction and drafting over HTTP, bearer auth and
   model passthrough, a provider HTTP 500 mapped to a 502 with an errored
@@ -78,7 +82,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Verified
 
-- `uv run pytest -q`: **75 passed**, including `tests/test_web_ui.py` and the
+- `uv run pytest -q`: **76 passed**, including `tests/test_web_ui.py` and the
   real-provider tool-loop test.
 - `uv run guiaagent evals`: 16/16 fixtures pass, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.

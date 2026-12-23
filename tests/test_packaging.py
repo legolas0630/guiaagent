@@ -7,6 +7,7 @@ so they catch the "installed but the UI is missing" class of bug. They need
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import socket
@@ -43,9 +44,9 @@ def _venv_python(venv: Path) -> Path:
     return candidate
 
 
-def _console_script(venv: Path) -> Path:
-    name = "guiaagent.exe" if os.name == "nt" else "guiaagent"
-    candidate = venv / ("Scripts" if os.name == "nt" else "bin") / name
+def _console_script(venv: Path, name: str = "guiaagent") -> Path:
+    filename = f"{name}.exe" if os.name == "nt" else name
+    candidate = venv / ("Scripts" if os.name == "nt" else "bin") / filename
     assert candidate.is_file(), f"missing console script: {candidate}"
     return candidate
 
@@ -75,6 +76,53 @@ def built_wheel(tmp_path_factory) -> Path:
         "web/index.html missing from the sdist; building from it would lose the UI"
     )
     return wheel
+
+
+def test_installed_lite_launcher_serves_lite_ui(built_wheel: Path, tmp_path: Path) -> None:
+    venv = tmp_path / "venv-lite"
+    created = _run(["uv", "venv", "--seed", str(venv)])
+    assert created.returncode == 0, created.stderr
+    installed = _run([str(_venv_python(venv)), "-m", "pip", "install", str(built_wheel)])
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+
+    home = tmp_path / "home-lite"
+    env = os.environ.copy()
+    env["GUIAAGENT_HOME"] = str(home)
+
+    port = _free_port()
+    process = subprocess.Popen(
+        [str(_console_script(venv, "guiaagent-lite")), "--no-browser", "--port", str(port)],
+        cwd=str(tmp_path),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        deadline = time.time() + 20
+        settings = None
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/settings", timeout=1) as response:
+                    settings = json.loads(response.read())
+                break
+            except OSError:
+                if process.poll() is not None:
+                    break
+                time.sleep(0.25)
+
+        assert settings is not None, "installed lite launcher did not start"
+        assert settings["mode"] == "lite"
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/lite.html", timeout=2) as response:
+            assert response.status == 200
+            assert b"GuiaAgent Lite" in response.read()
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
 
 
 def test_installed_wheel_serves_the_ui(built_wheel: Path, tmp_path: Path) -> None:
