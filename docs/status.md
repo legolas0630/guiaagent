@@ -13,7 +13,7 @@ tree on `main`, not a plan.
 | 25 presets + custom agents | Working |
 | Tool loop with workspace boundary and approval-gated writes | Working, covered by tests |
 | Agent JSON import/export with ID validation | Working, covered by tests |
-| Templates and local memory | Working |
+| Templates and local memory | Working, including custom saved templates and built-in immutability |
 | Per-agent run history | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
@@ -26,9 +26,9 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **66 passed** (8 real-provider adapter tests,
-  including the agent tool loop, the malformed-JSON-twice 502, and the
-  read-timeout 502).
+- `uv run pytest -q`: **75 passed** (8 real-provider adapter tests, including
+  the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
+  502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
 - `git diff --check`: clean.

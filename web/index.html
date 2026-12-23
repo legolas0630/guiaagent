@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=10" />
+    <link rel="stylesheet" href="/styles.css?v=11" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -94,6 +94,72 @@
             <button class="ghost" type="submit" data-i18n="saveMemory">Guardar</button>
           </form>
           <p id="memoryMessage" class="muted"></p>
+        </section>
+
+        <section class="panel template-panel">
+          <h2>Plantillas</h2>
+          <details id="templateManager">
+            <summary data-i18n="templateManager">Guardar o editar una plantilla</summary>
+            <form id="templateForm" class="template-form">
+              <div class="field">
+                <label for="templateId" data-i18n="templateId">ID (opcional)</label>
+                <input
+                  id="templateId"
+                  placeholder="ej. cotizacion-premium"
+                  data-i18n-placeholder="templateIdPlaceholder"
+                />
+              </div>
+              <div class="field">
+                <label for="templateName" data-i18n="templateName">Nombre</label>
+                <input
+                  id="templateName"
+                  required
+                  placeholder="Landing page corporativa"
+                  data-i18n-placeholder="templateNamePlaceholder"
+                />
+              </div>
+              <div class="field">
+                <label for="templatePromptEs" data-i18n="templatePromptEs">
+                  Prompt en español
+                </label>
+                <textarea
+                  id="templatePromptEs"
+                  rows="3"
+                  required
+                  placeholder="Añade un enfoque: mensaje claro y una llamada a la acción."
+                  data-i18n-placeholder="templatePromptEsPlaceholder"
+                ></textarea>
+              </div>
+              <div class="field">
+                <label for="templatePromptEn" data-i18n="templatePromptEn">
+                  Prompt in English
+                </label>
+                <textarea
+                  id="templatePromptEn"
+                  rows="3"
+                  required
+                  placeholder="Add a focus: clear message and one call to action."
+                  data-i18n-placeholder="templatePromptEnPlaceholder"
+                ></textarea>
+              </div>
+              <div class="row">
+                <button id="templateSubmit" class="primary" type="submit" data-i18n="templateSave">
+                  Guardar plantilla
+                </button>
+                <button
+                  id="templateCancel"
+                  class="ghost"
+                  type="button"
+                  hidden
+                  data-i18n="templateCancel"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+            <p id="templateMessage" class="muted"></p>
+            <div id="templateList" class="template-list"></div>
+          </details>
         </section>
       </aside>
 
@@ -214,6 +280,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=11"></script>
+    <script src="/app.js?v=12"></script>
   </body>
 </html>

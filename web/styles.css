@@ -264,6 +264,77 @@ button {
   font-size: 11px;
 }
 
+.template-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.template-panel summary:hover {
+  color: var(--accent);
+}
+
+.template-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.template-form .field {
+  display: grid;
+  gap: 5px;
+}
+
+.template-form label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.template-form input,
+.template-form textarea {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.template-form .row {
+  margin-top: 0;
+  justify-content: flex-start;
+}
+
+.template-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.template-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.65);
+}
+
+.template-item strong {
+  display: block;
+  font-size: 13px;
+}
+
+.template-item .muted {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.template-item .row {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
 .quick-list {
   margin: 0;
   padding-left: 18px;

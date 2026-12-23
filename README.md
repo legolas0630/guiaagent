@@ -130,7 +130,9 @@ and is where agents, tool loops, and MCP live.
 Templates are reusable starting points for common work: landing page,
 automation, brand site, app, research, and content/copy. Pick one on the
 Workflow page; it adds a style addendum to the extraction/draft prompt and is
-shown in the result so the choice is visible.
+shown in the result so the choice is visible. You can also save your own
+templates from the Workflow page's **Plantillas** panel; built-ins stay
+read-only, saved templates can be edited or deleted, and IDs are normalized.
 
 Memories are key/value context stored locally. Add them in the Memory panel and
 they are included in the workflow prompt (and echoed in the demo draft), so

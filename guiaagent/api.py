@@ -25,7 +25,14 @@ from .config import get_api_key, load_settings, public_settings, save_settings, 
 from .llm import LLMError, chat
 from .mcp import MCPError, connect_and_list_tools
 from .runner import run_agent as run_agent_loop
-from .templates import get_template, list_templates
+from .templates import (
+    TemplateError,
+    create_template,
+    delete_template,
+    get_template,
+    list_templates,
+    update_template,
+)
 from .workflow import MAX_CONTEXT_FILES, run_workflow
 
 def _web_dir() -> Path:
@@ -116,6 +123,15 @@ class MemoryIn(BaseModel):
     value: str
 
 
+class TemplateIn(BaseModel):
+    id: str | None = None
+    name: str
+    description: str = ""
+    # Kept as raw values so the domain layer returns one consistent 400 for
+    # malformed prompts instead of Pydantic's 422.
+    prompt: dict[str, Any] = {}
+
+
 def _locale(locale: str | None) -> str:
     return "es" if (locale or "es").lower().startswith("es") else "en"
 
@@ -176,7 +192,36 @@ def list_sessions() -> list[dict[str, Any]]:
 
 @app.get("/api/templates")
 def get_templates() -> list[dict[str, Any]]:
+    """Built-ins first, then saved templates; ``source`` tells them apart."""
+
     return list_templates()
+
+
+@app.post("/api/templates", status_code=201)
+def post_template(payload: TemplateIn) -> dict[str, Any]:
+    try:
+        return create_template(payload.model_dump())
+    except TemplateError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.put("/api/templates/{template_id}")
+def put_template(template_id: str, payload: TemplateIn) -> dict[str, Any]:
+    # The id in the path is authoritative: renaming an id is not supported,
+    # so a body id cannot orphan existing sessions that reference it.
+    try:
+        return update_template(template_id, payload.model_dump())
+    except TemplateError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.delete("/api/templates/{template_id}")
+def remove_template(template_id: str) -> dict[str, bool]:
+    try:
+        delete_template(template_id)
+    except TemplateError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return {"deleted": True}
 
 
 @app.get("/api/memories")

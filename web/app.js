@@ -17,6 +17,16 @@ const els = {
   memoryKey: $("#memoryKey"),
   memoryValue: $("#memoryValue"),
   memoryMessage: $("#memoryMessage"),
+  templateManager: $("#templateManager"),
+  templateForm: $("#templateForm"),
+  templateId: $("#templateId"),
+  templateName: $("#templateName"),
+  templatePromptEs: $("#templatePromptEs"),
+  templatePromptEn: $("#templatePromptEn"),
+  templateSubmit: $("#templateSubmit"),
+  templateCancel: $("#templateCancel"),
+  templateMessage: $("#templateMessage"),
+  templateList: $("#templateList"),
   empty: $("#empty"),
   result: $("#result"),
   sessionTitle: $("#sessionTitle"),
@@ -122,6 +132,26 @@ const I18N = {
     memoryDelete: "Quitar",
     memorySaved: "Memoria guardada.",
     memoryDeleted: "Memoria eliminada.",
+    templateManager: "Guardar o editar una plantilla",
+    templateId: "ID (opcional)",
+    templateIdPlaceholder: "ej. cotizacion-premium",
+    templateName: "Nombre",
+    templateNamePlaceholder: "Landing page corporativa",
+    templatePromptEs: "Prompt en español",
+    templatePromptEsPlaceholder: "Añade un enfoque: mensaje claro y una llamada a la acción.",
+    templatePromptEn: "Prompt in English",
+    templatePromptEnPlaceholder: "Add a focus: clear message and one call to action.",
+    templateSave: "Guardar plantilla",
+    templateSaveChanges: "Guardar cambios",
+    templateCancel: "Cancelar",
+    templateSaved: "Plantilla guardada.",
+    templateUpdated: "Plantilla actualizada.",
+    templateDeleted: "Plantilla eliminada.",
+    templateNoneSaved: "Aún no hay plantillas guardadas.",
+    templateEdit: "Editar",
+    templateDelete: "Eliminar",
+    templateIncomplete: "Completa el nombre y los dos prompts para guardar la plantilla.",
+    templateConfirmDelete: "¿Eliminar esta plantilla? Las sesiones que la usan seguirán guardadas.",
     quickStart: "Cómo funciona",
     quickStep1: "Pega la petición del cliente. Guia extrae cliente, proyecto, plazo y presupuesto.",
     quickStep2: "Revisa el borrador en el paso 2. Puedes editarlo y guardar cambios.",
@@ -198,6 +228,26 @@ const I18N = {
     memoryDelete: "Remove",
     memorySaved: "Memory saved.",
     memoryDeleted: "Memory deleted.",
+    templateManager: "Save or edit a template",
+    templateId: "ID (optional)",
+    templateIdPlaceholder: "e.g. premium-quote",
+    templateName: "Name",
+    templateNamePlaceholder: "Corporate landing page",
+    templatePromptEs: "Prompt in Spanish",
+    templatePromptEsPlaceholder: "Add a focus: clear message and one call to action.",
+    templatePromptEn: "Prompt in English",
+    templatePromptEnPlaceholder: "Add a focus: clear message and one call to action.",
+    templateSave: "Save template",
+    templateSaveChanges: "Save changes",
+    templateCancel: "Cancel",
+    templateSaved: "Template saved.",
+    templateUpdated: "Template updated.",
+    templateDeleted: "Template deleted.",
+    templateNoneSaved: "No saved templates yet.",
+    templateEdit: "Edit",
+    templateDelete: "Delete",
+    templateIncomplete: "Fill in the name and both prompts to save the template.",
+    templateConfirmDelete: "Delete this template? Sessions that used it stay saved.",
     quickStart: "How it works",
     quickStep1: "Paste the client request. Guia extracts client, project, deadline, and budget.",
     quickStep2: "Review the draft in step 2. You can edit it and save changes.",
@@ -213,6 +263,7 @@ const state = {
   agents: [],
   templates: [],
   memories: [],
+  editingTemplateId: null,
   uiLocale: "es",
   dirty: false,
 };
@@ -358,6 +409,95 @@ async function deleteMemory(index) {
     await loadMemories();
   } catch (error) {
     els.memoryMessage.textContent = error.message;
+  }
+}
+
+function renderTemplateManager() {
+  if (!els.templateList) return;
+  const saved = (state.templates || []).filter((template) => template.source === "saved");
+  if (!saved.length) {
+    els.templateList.innerHTML = `<p class="muted">${escapeHtml(t("templateNoneSaved"))}</p>`;
+    return;
+  }
+  els.templateList.innerHTML = saved
+    .map(
+      (template) => `
+        <div class="template-item">
+          <div>
+            <strong>${escapeHtml(template.name)}</strong>
+            ${template.description ? `<span class="muted">${escapeHtml(template.description)}</span>` : ""}
+          </div>
+          <div class="row">
+            <button class="ghost" type="button" data-template-edit="${escapeHtml(template.id)}">${escapeHtml(t("templateEdit"))}</button>
+            <button class="ghost" type="button" data-template-delete="${escapeHtml(template.id)}">${escapeHtml(t("templateDelete"))}</button>
+          </div>
+        </div>`,
+    )
+    .join("");
+}
+
+function resetTemplateForm() {
+  state.editingTemplateId = null;
+  if (!els.templateForm) return;
+  els.templateForm.reset();
+  els.templateId.value = "";
+  els.templateId.readOnly = false;
+  els.templateSubmit.textContent = t("templateSave");
+  els.templateCancel.hidden = true;
+}
+
+function startEditTemplate(template) {
+  state.editingTemplateId = template.id;
+  els.templateId.value = template.id;
+  els.templateId.readOnly = true;
+  els.templateName.value = template.name;
+  els.templatePromptEs.value = template.prompt?.es || "";
+  els.templatePromptEn.value = template.prompt?.en || "";
+  els.templateSubmit.textContent = t("templateSaveChanges");
+  els.templateCancel.hidden = false;
+  els.templateMessage.textContent = "";
+  els.templateName.focus();
+}
+
+async function saveTemplate(event) {
+  event.preventDefault();
+  const name = els.templateName.value.trim();
+  const promptEs = els.templatePromptEs.value.trim();
+  const promptEn = els.templatePromptEn.value.trim();
+  if (!name || !promptEs || !promptEn) {
+    els.templateMessage.textContent = t("templateIncomplete");
+    return;
+  }
+  const body = { name, prompt: { es: promptEs, en: promptEn } };
+  try {
+    if (state.editingTemplateId) {
+      await api(`/api/templates/${encodeURIComponent(state.editingTemplateId)}`, {
+        method: "PUT",
+        body,
+      });
+      els.templateMessage.textContent = t("templateUpdated");
+    } else {
+      await api("/api/templates", { method: "POST", body });
+      els.templateMessage.textContent = t("templateSaved");
+    }
+    resetTemplateForm();
+    await loadTemplates();
+    renderTemplateManager();
+  } catch (error) {
+    els.templateMessage.textContent = error.message;
+  }
+}
+
+async function deleteTemplate(templateId) {
+  if (!window.confirm(t("templateConfirmDelete"))) return;
+  try {
+    await api(`/api/templates/${encodeURIComponent(templateId)}`, { method: "DELETE" });
+    if (state.editingTemplateId === templateId) resetTemplateForm();
+    els.templateMessage.textContent = t("templateDeleted");
+    await loadTemplates();
+    renderTemplateManager();
+  } catch (error) {
+    els.templateMessage.textContent = error.message;
   }
 }
 
@@ -655,6 +795,27 @@ function bindEvents() {
       if (button) deleteMemory(Number(button.dataset.memoryIndex));
     });
   }
+  if (els.templateForm) els.templateForm.addEventListener("submit", saveTemplate);
+  if (els.templateCancel) {
+    els.templateCancel.addEventListener("click", () => {
+      resetTemplateForm();
+      els.templateMessage.textContent = "";
+    });
+  }
+  if (els.templateList) {
+    els.templateList.addEventListener("click", (event) => {
+      const edit = event.target.closest("[data-template-edit]");
+      if (edit) {
+        const template = (state.templates || []).find(
+          (item) => item.id === edit.dataset.templateEdit,
+        );
+        if (template) startEditTemplate(template);
+        return;
+      }
+      const remove = event.target.closest("[data-template-delete]");
+      if (remove) deleteTemplate(remove.dataset.templateDelete);
+    });
+  }
 }
 
 async function init() {
@@ -666,6 +827,7 @@ async function init() {
     if (hasAgentSelect) await loadAgents();
     if (hasTemplateSelect) await loadTemplates();
     if (els.memoryList) await loadMemories();
+    if (els.templateList) renderTemplateManager();
   } catch (error) {
     els.settingsMessage.textContent = error.message;
   }

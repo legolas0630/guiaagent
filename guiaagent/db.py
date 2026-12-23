@@ -88,6 +88,15 @@ CREATE TABLE IF NOT EXISTS mcp_servers (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS workflow_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    prompt TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     agent_id TEXT NOT NULL,
@@ -272,6 +281,93 @@ def list_memories() -> list[dict[str, str]]:
 def delete_memory(key: str) -> bool:
     with get_conn() as conn:
         cursor = conn.execute("DELETE FROM memories WHERE key = ?", (key,))
+    return cursor.rowcount > 0
+
+
+def _template_row(row: sqlite3.Row) -> dict[str, Any]:
+    try:
+        prompt = json.loads(row["prompt"] or "{}")
+    except json.JSONDecodeError:
+        prompt = {}
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "description": row["description"],
+        "prompt": prompt if isinstance(prompt, dict) else {},
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+        "source": "saved",
+    }
+
+
+def list_workflow_templates() -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM workflow_templates ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+    return [_template_row(row) for row in rows]
+
+
+def get_workflow_template(template_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM workflow_templates WHERE id = ?", (template_id,)
+        ).fetchone()
+    return _template_row(row) if row else None
+
+
+def create_workflow_template(
+    template_id: str,
+    name: str,
+    description: str,
+    prompt: dict[str, str],
+) -> dict[str, Any]:
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO workflow_templates
+                (id, name, description, prompt, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                template_id,
+                name,
+                description,
+                json.dumps(prompt, ensure_ascii=False),
+                now,
+                now,
+            ),
+        )
+    return get_workflow_template(template_id)
+
+
+def update_workflow_template(
+    template_id: str, **fields: Any
+) -> dict[str, Any] | None:
+    allowed = {"name", "description", "prompt"}
+    updates = {key: value for key, value in fields.items() if key in allowed}
+    if not updates:
+        return get_workflow_template(template_id)
+    if "prompt" in updates:
+        updates["prompt"] = json.dumps(updates["prompt"], ensure_ascii=False)
+    updates["updated_at"] = _now()
+    assignments = ", ".join(f"{key} = ?" for key in updates)
+    with get_conn() as conn:
+        cursor = conn.execute(
+            f"UPDATE workflow_templates SET {assignments} WHERE id = ?",
+            (*updates.values(), template_id),
+        )
+    if cursor.rowcount == 0:
+        return None
+    return get_workflow_template(template_id)
+
+
+def delete_workflow_template(template_id: str) -> bool:
+    with get_conn() as conn:
+        cursor = conn.execute(
+            "DELETE FROM workflow_templates WHERE id = ?", (template_id,)
+        )
     return cursor.rowcount > 0
 
 

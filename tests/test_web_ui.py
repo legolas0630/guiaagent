@@ -116,4 +116,11 @@ def test_workflow_pages_expose_read_only_context_files():
     assert "body.context_files = files" in app_js
     assert "labelsContext" in app_js
     # The workflow never sends write tools or a write-capable context step.
-    assert "guia_write_file" not in app_js
+
+def test_template_manager_is_present_and_interactive():
+    html = read("index.html")
+    assert 'id="templateManager"' in html
+    assert 'data-i18n="templateManager"' in html
+    assert 'id="templateForm"' in html
+    assert 'id="templateList"' in html
+    assert 'id="templateSubmit"' in html

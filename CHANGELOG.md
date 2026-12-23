@@ -19,6 +19,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   were used in the draft and in the "What I heard" panel.
 - The workflow and lite pages expose a context-files field (comma/newline
   separated, read-only) and show the number of files read versus requested.
+- Custom workflow templates: create, update, and delete saved templates from
+  the Workflow page or `/api/templates`; built-ins are read-only, IDs are
+  normalized, duplicate/builtin IDs conflict, and prompts are validated for
+  `es`/`en` length and type. Saved templates resolve exactly like built-ins
+  and can drive demo sessions deterministically.
 - The real OpenAI-compatible adapter is exercised end to end against a local
   chat-completions mock: extraction and drafting over HTTP, bearer auth and
   model passthrough, a provider HTTP 500 mapped to a 502 with an errored
@@ -73,7 +78,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Verified
 
-- `uv run pytest -q`: **64 passed**, including `tests/test_web_ui.py` and the
+- `uv run pytest -q`: **75 passed**, including `tests/test_web_ui.py` and the
   real-provider tool-loop test.
 - `uv run guiaagent evals`: 16/16 fixtures pass, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.
