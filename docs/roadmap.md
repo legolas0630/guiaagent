@@ -29,6 +29,8 @@ and quality tooling.
   a live external endpoint remains a manual check.
 - [x] Memory versions/correction: updates archive the prior value, history is
   readable and restorable, and sessions record which memories were used.
+- [x] Follow-up drafts: create a follow-up from a reviewed session with an
+  optional note, save the result, and copy it.
 
 ## Next (v0.2)
 

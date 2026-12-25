@@ -288,6 +288,27 @@ button {
   font-size: 12px;
 }
 
+.followup {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(251, 246, 234, 0.72);
+}
+
+.followup-subject {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.followup textarea {
+  min-height: 130px;
+}
+
 .memory-history {
   display: grid;
   gap: 6px;

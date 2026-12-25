@@ -452,6 +452,146 @@ def mock_draft(
     }
 
 
+FOLLOWUP_SYSTEM = {
+    "es": (
+        "Eres Guia, asistente de seguimiento para freelancers. Escribe un correo "
+        "corto, profesional y cercano para retomar un trabajo ya propuesto. Usa "
+        "solo los datos de la extracción y el borrador; no inventes precios ni "
+        "fechas. Incluye la nota del usuario si la hay. Responde con un objeto "
+        "JSON válido y nada más."
+    ),
+    "en": (
+        "You are Guia, a follow-up assistant for freelancers. Write a short, "
+        "professional, friendly email to continue a proposal already sent. Use "
+        "only the extraction and draft data; do not invent prices or dates. "
+        "Include the user note if present. Reply with one valid JSON object "
+        "and nothing else."
+    ),
+}
+
+FOLLOWUP_USER = {
+    "es": (
+        "Crea un seguimiento con: subject, body (correo completo), next_steps "
+        "(lista) y quote (o null). Usa la nota, la extracción y el borrador."
+    ),
+    "en": (
+        "Create a follow-up with: subject, body (full email), next_steps (list) "
+        "and quote (or null). Use the note, extraction, and draft."
+    ),
+}
+
+
+def mock_followup(
+    extraction: dict[str, Any],
+    draft: dict[str, Any],
+    locale: str = "es",
+    note: str = "",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    es = locale.lower().startswith("es")
+    project = extraction.get("project") or ("el proyecto" if es else "the project")
+    budget = extraction.get("budget") or ("Por confirmar" if es else "TBD")
+    deadline = extraction.get("deadline") or ("Por confirmar" if es else "TBD")
+    note_text = note.strip() or (
+        "Quería seguir avanzando con este trabajo."
+        if es
+        else "I'd like to keep this project moving."
+    )
+
+    context_lines: list[str] = []
+    if template:
+        context_lines.append(
+            f"Enfoque: {template['name']}." if es else f"Approach: {template['name']}."
+        )
+    if memories:
+        pairs = [f"{item['key']}: {item['value']}" for item in memories]
+        context_lines.append(
+            ("Notas de contexto: " if es else "Context notes: ") + "; ".join(pairs) + "."
+        )
+    context_block = ("\n" + "\n".join(context_lines) + "\n") if context_lines else ""
+
+    if es:
+        subject = f"Seguimiento: {project}"
+        body = (
+            f"Hola,\n\n{note_text}\n\n"
+            f"Quería seguir con {project}.{context_block}"
+            f"Inversión: {budget}. Plazo: {deadline}.\n\n"
+            f"¿Te funciona una llamada breve para cerrar el siguiente paso?\n\n"
+            f"Saludos."
+        )
+        next_steps = [
+            "Confirmar siguiente paso",
+            "Ajustar alcance",
+            "Enviar para aprobación",
+        ]
+    else:
+        subject = f"Follow-up: {project}"
+        body = (
+            f"Hello,\n\n{note_text}\n\n"
+            f"I'd like to continue with {project}.{context_block}"
+            f"Investment: {budget}. Timeline: {deadline}.\n\n"
+            f"Would a short call work to close the next step?\n\n"
+            f"Best regards"
+        )
+        next_steps = [
+            "Confirm next step",
+            "Adjust scope",
+            "Send for approval",
+        ]
+
+    return {
+        "subject": subject,
+        "body": body,
+        "next_steps": next_steps,
+        "quote": draft.get("quote"),
+        "template": {"id": template["id"], "name": template["name"]} if template else None,
+    }
+
+
+def build_followup(
+    settings: Settings,
+    extraction: dict[str, Any],
+    draft: dict[str, Any],
+    locale: str = "es",
+    note: str = "",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    if settings.mock:
+        return mock_followup(
+            extraction,
+            draft,
+            locale,
+            note=note,
+            template=template,
+            memories=memories,
+        )
+    lang = "es" if locale.lower().startswith("es") else "en"
+    context_parts: list[str] = []
+    if template:
+        context_parts.append(template.get("prompt", {}).get(lang, ""))
+    if memories:
+        context_parts.append(
+            "Memorias guardadas:\n"
+            + "\n".join(f"{item['key']}: {item['value']}" for item in memories)
+        )
+    extra = "\n\n".join(part for part in context_parts if part)
+    system = FOLLOWUP_SYSTEM[lang] + (f"\n\n{extra}" if extra else "")
+    user = (
+        FOLLOWUP_USER[lang]
+        + f"\n\nNOTE:\n{note or '(sin nota)'}"
+        + "\n\nEXTRACTION:\n"
+        + json.dumps(extraction, ensure_ascii=False)
+        + "\n\nDRAFT:\n"
+        + json.dumps(draft, ensure_ascii=False)
+    )
+    try:
+        return chat_json(settings, system, user)
+    except LLMError as exc:
+        raise RuntimeError(f"Follow-up failed: {exc}") from exc
+
+
 def extract(
     settings: Settings,
     input_text: str,

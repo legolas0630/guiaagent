@@ -28,6 +28,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `/api/memories/{key}/history` returns the versions, the UI can restore an
   older value, and sessions record `memories_used` so the result shows which
   context was applied.
+- Follow-up drafts: create a follow-up from a reviewed session with an
+  optional note, save the edited draft, and copy it. The follow-up reuses the
+  session extraction/draft, memories, and optional template.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the
@@ -86,7 +89,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Verified
 
-- `uv run pytest -q`: **81 passed**, including `tests/test_web_ui.py` and the
+- `uv run pytest -q`: **85 passed**, including `tests/test_web_ui.py` and the
   real-provider tool-loop test.
 - `uv run guiaagent evals`: 16/16 fixtures pass, exit code 0.
 - `uv run python -m compileall -q guiaagent tests`: clean.

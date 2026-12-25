@@ -135,3 +135,15 @@ def test_memory_history_and_used_memories_are_wired():
     assert "loadMemoryHistory" in js
     assert "restoreMemoryVersion" in js
     assert "session.memories_used" in js
+
+
+def test_followup_workflow_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="followupPanel"' in html, page
+        assert 'id="createFollowup"' in html, page
+        assert 'id="followupDraft"' in html, page
+    js = read("app.js")
+    assert "createFollowup" in js
+    assert "saveFollowupDraft" in js
+    assert "/followup" in js

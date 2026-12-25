@@ -20,6 +20,14 @@ const els = {
   usedMemories: $("#usedMemories"),
   usedMemoriesList: $("#usedMemoriesList"),
   memoryHistory: $("#memoryHistory"),
+  followupPanel: $("#followupPanel"),
+  followupNote: $("#followupNote"),
+  followupDraft: $("#followupDraft"),
+  followupSubject: $("#followupSubject"),
+  createFollowup: $("#createFollowup"),
+  saveFollowup: $("#saveFollowup"),
+  copyFollowup: $("#copyFollowup"),
+  followupMessage: $("#followupMessage"),
   templateManager: $("#templateManager"),
   templateForm: $("#templateForm"),
   templateId: $("#templateId"),
@@ -93,6 +101,15 @@ const I18N = {
     export: "Exportar",
     next: "Siguiente paso",
     nothingSent: "Nada se envió automáticamente. Revisa y aprueba tú.",
+    followupNote: "Nota de seguimiento",
+    followupPlaceholder: "Ej.: pasar a la llamada del viernes",
+    createFollowup: "Crear seguimiento",
+    followupDraft: "Borrador de seguimiento",
+    saveFollowup: "Guardar seguimiento",
+    followupCreated: "Seguimiento creado.",
+    followupSaved: "Seguimiento guardado.",
+    followupCopied: "Seguimiento copiado.",
+    followupError: "No se pudo crear el seguimiento.",
     close: "Cerrar",
     settingsIntro:
       "Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.",
@@ -194,6 +211,15 @@ const I18N = {
     export: "Export",
     next: "Next step",
     nothingSent: "Nothing is sent automatically. Review and approve it yourself.",
+    followupNote: "Follow-up note",
+    followupPlaceholder: "e.g. move to Friday's call",
+    createFollowup: "Create follow-up",
+    followupDraft: "Follow-up draft",
+    saveFollowup: "Save follow-up",
+    followupCreated: "Follow-up created.",
+    followupSaved: "Follow-up saved.",
+    followupCopied: "Follow-up copied.",
+    followupError: "Could not create the follow-up.",
     close: "Close",
     settingsIntro:
       "Your key is stored in the system secure store. Demo mode does not need a key.",
@@ -652,6 +678,19 @@ function renderSession(session) {
     els.usedMemoriesList.innerHTML = "";
   }
 
+  if (els.followupPanel) {
+    els.followupPanel.classList.remove("hidden");
+    const followup = session.followup;
+    if (followup) {
+      els.followupSubject.textContent = followup.subject || "";
+      els.followupDraft.value = followup.body || "";
+    } else {
+      els.followupSubject.textContent = "";
+      els.followupDraft.value = "";
+    }
+    els.followupMessage.textContent = "";
+  }
+
   els.draft.value = session.draft?.body || "";
   els.draftNote.textContent =
     session.status === "approved" ? t("approved") : t("draftLoaded");
@@ -766,6 +805,52 @@ async function copyDraft() {
   }
 }
 
+async function createFollowup() {
+  if (!state.session) return;
+  els.followupMessage.textContent = "…";
+  try {
+    const updated = await api(`/api/sessions/${state.session.id}/followup`, {
+      method: "POST",
+      body: { note: els.followupNote.value.trim() },
+    });
+    state.session = updated;
+    const followup = updated.followup;
+    els.followupSubject.textContent = followup?.subject || "";
+    els.followupDraft.value = followup?.body || "";
+    els.followupMessage.textContent = t("followupCreated");
+  } catch (error) {
+    els.followupMessage.textContent = error.message || t("followupError");
+  }
+}
+
+async function saveFollowupDraft() {
+  if (!state.session?.followup) return;
+  try {
+    const updated = await api(`/api/sessions/${state.session.id}/followup`, {
+      method: "PUT",
+      body: {
+        draft: {
+          ...state.session.followup,
+          body: els.followupDraft.value,
+        },
+      },
+    });
+    state.session = updated;
+    els.followupMessage.textContent = t("followupSaved");
+  } catch (error) {
+    els.followupMessage.textContent = error.message;
+  }
+}
+
+async function copyFollowupDraft() {
+  try {
+    await navigator.clipboard.writeText(els.followupDraft.value);
+    els.followupMessage.textContent = t("followupCopied");
+  } catch {
+    els.followupMessage.textContent = "Copy failed; select the text manually.";
+  }
+}
+
 function download(filename, content) {
   const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -860,6 +945,9 @@ function bindEvents() {
   els.saveBtn.addEventListener("click", saveDraft);
   els.approveBtn.addEventListener("click", approveDraft);
   els.exportBtn.addEventListener("click", exportDraft);
+  els.createFollowup.addEventListener("click", createFollowup);
+  els.saveFollowup.addEventListener("click", saveFollowupDraft);
+  els.copyFollowup.addEventListener("click", copyFollowupDraft);
   els.draft.addEventListener("input", () => {
     state.dirty = true;
     els.draftNote.textContent = t("draftLoaded");

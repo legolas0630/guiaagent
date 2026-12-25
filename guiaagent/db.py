@@ -144,6 +144,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN agent_id TEXT")
         if "memories_used" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN memories_used TEXT")
+        if "followup" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN followup TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -186,6 +188,7 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "memories_used": _json_or_none(row["memories_used"])
         if "memories_used" in row.keys()
         else None,
+        "followup": _json_or_none(row["followup"]) if "followup" in row.keys() else None,
     }
 
 
@@ -335,6 +338,14 @@ def set_session_memories(session_id: str, memories: list[dict[str, str]]) -> Non
         conn.execute(
             "UPDATE sessions SET memories_used = ?, updated_at = ? WHERE id = ?",
             (json.dumps(memories, ensure_ascii=False), _now(), session_id),
+        )
+
+
+def save_followup(session_id: str, followup: dict[str, Any]) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET followup = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(followup, ensure_ascii=False), _now(), session_id),
         )
 
 

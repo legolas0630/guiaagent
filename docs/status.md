@@ -15,6 +15,7 @@ tree on `main`, not a plan.
 | Agent JSON import/export with ID validation | Working, covered by tests |
 | Templates and local memory | Working, including custom saved templates, memory versions/correction, and used-memory tracing |
 | Per-agent run history | Working |
+| Follow-up drafts from a session, with notes and save/copy | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
 | Agent/MCP UI hidden in Lite mode; API rejects management | Working |
@@ -26,7 +27,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **81 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **85 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

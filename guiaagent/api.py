@@ -33,7 +33,7 @@ from .templates import (
     list_templates,
     update_template,
 )
-from .workflow import MAX_CONTEXT_FILES, run_workflow
+from .workflow import MAX_CONTEXT_FILES, build_followup, run_workflow
 
 def _web_dir() -> Path:
     """Locate the static web assets.
@@ -125,6 +125,15 @@ class MemoryIn(BaseModel):
 
 class MemoryValueIn(BaseModel):
     value: str
+
+
+class FollowupIn(BaseModel):
+    note: str = ""
+    template_id: str | None = None
+
+
+class FollowupSaveIn(BaseModel):
+    draft: dict[str, Any]
 
 
 class TemplateIn(BaseModel):
@@ -364,6 +373,39 @@ def export_session(session_id: str) -> dict[str, str]:
         "filename": f"guiaagent-{session_id[:8]}.md",
         "content": "\n".join(lines),
     }
+
+
+@app.post("/api/sessions/{session_id}/followup")
+def create_followup(session_id: str, payload: FollowupIn) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    extraction = session.get("extraction")
+    draft = session.get("draft")
+    if not extraction or not draft:
+        raise HTTPException(status_code=409, detail="Session has no extraction/draft yet.")
+    template = get_template(payload.template_id) if payload.template_id else None
+    if payload.template_id and not template:
+        raise HTTPException(status_code=400, detail="Template not found.")
+    followup = build_followup(
+        load_settings(),
+        extraction,
+        draft,
+        session.get("locale", "es"),
+        note=payload.note,
+        template=template,
+        memories=db.list_memories(),
+    )
+    db.save_followup(session_id, followup)
+    return db.get_session(session_id)
+
+
+@app.put("/api/sessions/{session_id}/followup")
+def save_followup(session_id: str, payload: FollowupSaveIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    db.save_followup(session_id, payload.draft)
+    return db.get_session(session_id)
 
 
 @app.get("/api/agents")

@@ -87,6 +87,8 @@ future work.
    marks it approved and exports a Markdown file.
 5. **Remember** — sessions and memories are stored locally. The v1 app keeps a
    simple memory table for future workflow extensions.
+6. **Follow up** — from a reviewed session, create a follow-up email with an
+   optional note, then save or copy it.
 
 The harness is deliberately read-only in the UI. There are no email, WhatsApp,
 CRM, payment, or calendar actions in v1. That is the approval boundary: side
