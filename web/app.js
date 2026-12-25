@@ -17,6 +17,9 @@ const els = {
   memoryKey: $("#memoryKey"),
   memoryValue: $("#memoryValue"),
   memoryMessage: $("#memoryMessage"),
+  usedMemories: $("#usedMemories"),
+  usedMemoriesList: $("#usedMemoriesList"),
+  memoryHistory: $("#memoryHistory"),
   templateManager: $("#templateManager"),
   templateForm: $("#templateForm"),
   templateId: $("#templateId"),
@@ -132,6 +135,11 @@ const I18N = {
     memoryDelete: "Quitar",
     memorySaved: "Memoria guardada.",
     memoryDeleted: "Memoria eliminada.",
+    usedMemories: "Memoria usada",
+    memoryHistory: "Historial",
+    memoryNoVersions: "Sin versiones anteriores.",
+    memoryRestored: "Memoria restaurada.",
+    restore: "Restaurar",
     templateManager: "Guardar o editar una plantilla",
     templateId: "ID (opcional)",
     templateIdPlaceholder: "ej. cotizacion-premium",
@@ -228,6 +236,11 @@ const I18N = {
     memoryDelete: "Remove",
     memorySaved: "Memory saved.",
     memoryDeleted: "Memory deleted.",
+    usedMemories: "Memory used",
+    memoryHistory: "History",
+    memoryNoVersions: "No previous versions.",
+    memoryRestored: "Memory restored.",
+    restore: "Restore",
     templateManager: "Save or edit a template",
     templateId: "ID (optional)",
     templateIdPlaceholder: "e.g. premium-quote",
@@ -264,6 +277,8 @@ const state = {
   templates: [],
   memories: [],
   editingTemplateId: null,
+  memoryHistoryKey: null,
+  memoryHistory: [],
   uiLocale: "es",
   dirty: false,
 };
@@ -367,7 +382,10 @@ function renderMemories() {
       (item, index) => `
         <div class="memory-item">
           <div><strong>${escapeHtml(item.key)}</strong><span>${escapeHtml(item.value)}</span></div>
-          <button class="ghost memory-delete" type="button" data-memory-index="${index}">${escapeHtml(t("memoryDelete"))}</button>
+          <div class="row">
+            <button class="ghost memory-delete" type="button" data-memory-history="${index}">${escapeHtml(t("memoryHistory"))}</button>
+            <button class="ghost memory-delete" type="button" data-memory-index="${index}">${escapeHtml(t("memoryDelete"))}</button>
+          </div>
         </div>`,
     )
     .join("");
@@ -407,6 +425,54 @@ async function deleteMemory(index) {
     await api(`/api/memories/${encodeURIComponent(item.key)}`, { method: "DELETE" });
     els.memoryMessage.textContent = t("memoryDeleted");
     await loadMemories();
+  } catch (error) {
+    els.memoryMessage.textContent = error.message;
+  }
+}
+
+async function loadMemoryHistory(key) {
+  state.memoryHistoryKey = key;
+  state.memoryHistory = [];
+  els.memoryHistory.innerHTML = `<p class="muted">…</p>`;
+  try {
+    const data = await api(`/api/memories/${encodeURIComponent(key)}/history`);
+    state.memoryHistory = data.versions || [];
+    renderMemoryHistory();
+  } catch (error) {
+    els.memoryHistory.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function renderMemoryHistory() {
+  if (!els.memoryHistory) return;
+  if (!state.memoryHistory.length) {
+    els.memoryHistory.innerHTML = `<p class="muted">${escapeHtml(t("memoryNoVersions"))}</p>`;
+    return;
+  }
+  els.memoryHistory.innerHTML =
+    `<p class="memory-history-title">${escapeHtml(t("memoryHistory"))} · ${escapeHtml(state.memoryHistoryKey)}</p>` +
+    state.memoryHistory
+      .map(
+        (version, index) => `
+          <div class="memory-history-item">
+            <span>${escapeHtml(version.value)}</span>
+            <small>${escapeHtml(version.created_at)}</small>
+            <button class="ghost memory-delete" type="button" data-restore-memory="${index}">${escapeHtml(t("restore"))}</button>
+          </div>`,
+      )
+      .join("");
+}
+
+async function restoreMemoryVersion(version) {
+  if (!state.memoryHistoryKey) return;
+  try {
+    await api(`/api/memories/${encodeURIComponent(state.memoryHistoryKey)}`, {
+      method: "PUT",
+      body: { value: version.value },
+    });
+    els.memoryMessage.textContent = t("memoryRestored");
+    await loadMemories();
+    await loadMemoryHistory(state.memoryHistoryKey);
   } catch (error) {
     els.memoryMessage.textContent = error.message;
   }
@@ -571,6 +637,20 @@ function renderSession(session) {
   const extraction = session.extraction || {};
   els.summary.textContent = extraction.summary || "—";
   renderExtraction(extraction);
+
+  const usedMemories = Array.isArray(session.memories_used) ? session.memories_used : [];
+  if (usedMemories.length) {
+    els.usedMemories.classList.remove("hidden");
+    els.usedMemoriesList.innerHTML = usedMemories
+      .map(
+        (item) =>
+          `<li><strong>${escapeHtml(item.key)}</strong> ${escapeHtml(item.value)}</li>`,
+      )
+      .join("");
+  } else {
+    els.usedMemories.classList.add("hidden");
+    els.usedMemoriesList.innerHTML = "";
+  }
 
   els.draft.value = session.draft?.body || "";
   els.draftNote.textContent =
@@ -791,8 +871,20 @@ function bindEvents() {
   if (els.memoryForm) els.memoryForm.addEventListener("submit", saveMemory);
   if (els.memoryList) {
     els.memoryList.addEventListener("click", (event) => {
+      const historyButton = event.target.closest("[data-memory-history]");
+      if (historyButton) {
+        const item = state.memories[Number(historyButton.dataset.memoryHistory)];
+        if (item) loadMemoryHistory(item.key);
+        return;
+      }
       const button = event.target.closest("[data-memory-index]");
       if (button) deleteMemory(Number(button.dataset.memoryIndex));
+    });
+  }
+  if (els.memoryHistory) {
+    els.memoryHistory.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-restore-memory]");
+      if (button) restoreMemoryVersion(state.memoryHistory[Number(button.dataset.restoreMemory)]);
     });
   }
   if (els.templateForm) els.templateForm.addEventListener("submit", saveTemplate);

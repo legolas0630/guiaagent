@@ -42,6 +42,13 @@ CREATE TABLE IF NOT EXISTS memories (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS memory_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tool_calls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT,
@@ -135,6 +142,8 @@ def init_db() -> None:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "agent_id" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN agent_id TEXT")
+        if "memories_used" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN memories_used TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -174,6 +183,9 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "draft": _json_or_none(row["draft"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
+        "memories_used": _json_or_none(row["memories_used"])
+        if "memories_used" in row.keys()
+        else None,
     }
 
 
@@ -263,6 +275,14 @@ def list_sessions(limit: int = 20) -> list[dict[str, Any]]:
 
 def add_memory(key: str, value: str) -> None:
     with get_conn() as conn:
+        existing = conn.execute(
+            "SELECT value FROM memories WHERE key = ?", (key,)
+        ).fetchone()
+        if existing and existing["value"] != value:
+            conn.execute(
+                "INSERT INTO memory_versions (key, value, created_at) VALUES (?, ?, ?)",
+                (key, existing["value"], _now()),
+            )
         conn.execute(
             """
             INSERT INTO memories (key, value, created_at) VALUES (?, ?, ?)
@@ -272,16 +292,56 @@ def add_memory(key: str, value: str) -> None:
         )
 
 
-def list_memories() -> list[dict[str, str]]:
+def update_memory(key: str, value: str) -> bool:
     with get_conn() as conn:
-        rows = conn.execute("SELECT key, value FROM memories ORDER BY key").fetchall()
-    return [{"key": row["key"], "value": row["value"]} for row in rows]
+        existing = conn.execute(
+            "SELECT value FROM memories WHERE key = ?", (key,)
+        ).fetchone()
+        if not existing:
+            return False
+        if existing["value"] != value:
+            conn.execute(
+                "INSERT INTO memory_versions (key, value, created_at) VALUES (?, ?, ?)",
+                (key, existing["value"], _now()),
+            )
+        conn.execute(
+            "UPDATE memories SET value = ? WHERE key = ?",
+            (value, key),
+        )
+    return True
+
+
+def list_memory_versions(key: str) -> list[dict[str, str]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, value, created_at FROM memory_versions WHERE key = ? ORDER BY id DESC",
+            (key,),
+        ).fetchall()
+    return [
+        {"id": str(row["id"]), "value": row["value"], "created_at": row["created_at"]}
+        for row in rows
+    ]
 
 
 def delete_memory(key: str) -> bool:
     with get_conn() as conn:
         cursor = conn.execute("DELETE FROM memories WHERE key = ?", (key,))
+        conn.execute("DELETE FROM memory_versions WHERE key = ?", (key,))
     return cursor.rowcount > 0
+
+
+def set_session_memories(session_id: str, memories: list[dict[str, str]]) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET memories_used = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(memories, ensure_ascii=False), _now(), session_id),
+        )
+
+
+def list_memories() -> list[dict[str, str]]:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT key, value FROM memories ORDER BY key").fetchall()
+    return [{"key": row["key"], "value": row["value"]} for row in rows]
 
 
 def _template_row(row: sqlite3.Row) -> dict[str, Any]:

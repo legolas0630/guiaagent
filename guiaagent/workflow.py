@@ -558,5 +558,6 @@ def run_workflow(
         context_files=gathered,
     )
     db.save_draft(session_id, draft)
+    db.set_session_memories(session_id, memories)
     db.add_message(session_id, "assistant", "Extracción y borrador listos.", kind="system")
     return db.get_session(session_id)

@@ -143,7 +143,9 @@ read-only, saved templates can be edited or deleted, and IDs are normalized.
 Memories are key/value context stored locally. Add them in the Memory panel and
 they are included in the workflow prompt (and echoed in the demo draft), so
 repeated preferences such as tone, currency, or client details do not have to
-be retyped. Memories and templates work in both Full and Lite modes.
+be retyped. Updating a memory keeps its previous values in a history; open
+**Historial** to restore an older version. Sessions show which memories were
+used. Memories and templates work in both Full and Lite modes.
 
 ## Architecture
 

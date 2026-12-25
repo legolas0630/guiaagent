@@ -123,6 +123,10 @@ class MemoryIn(BaseModel):
     value: str
 
 
+class MemoryValueIn(BaseModel):
+    value: str
+
+
 class TemplateIn(BaseModel):
     id: str | None = None
     name: str
@@ -243,6 +247,18 @@ def delete_memory(key: str) -> dict[str, bool]:
     if not db.delete_memory(key):
         raise HTTPException(status_code=404, detail="Memory not found.")
     return {"deleted": True}
+
+
+@app.put("/api/memories/{key}")
+def update_memory(key: str, payload: MemoryValueIn) -> list[dict[str, str]]:
+    if not db.update_memory(key, payload.value):
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return db.list_memories()
+
+
+@app.get("/api/memories/{key}/history")
+def memory_history(key: str) -> dict[str, Any]:
+    return {"key": key, "versions": db.list_memory_versions(key)}
 
 
 def _clean_context_files(values: list[str]) -> list[str]:

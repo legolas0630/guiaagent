@@ -264,6 +264,66 @@ button {
   font-size: 11px;
 }
 
+.used-memories {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.65);
+}
+
+.used-memories strong {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.used-memories ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.used-memories li {
+  font-size: 12px;
+}
+
+.memory-history {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.memory-history-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.memory-history-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.65);
+}
+
+.memory-history-item span {
+  font-size: 12px;
+}
+
+.memory-history-item small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
 .template-panel summary {
   cursor: pointer;
   font-weight: 600;

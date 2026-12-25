@@ -124,3 +124,14 @@ def test_template_manager_is_present_and_interactive():
     assert 'id="templateForm"' in html
     assert 'id="templateList"' in html
     assert 'id="templateSubmit"' in html
+
+
+def test_memory_history_and_used_memories_are_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="usedMemories"' in html, page
+        assert 'id="memoryHistory"' in html, page
+    js = read("app.js")
+    assert "loadMemoryHistory" in js
+    assert "restoreMemoryVersion" in js
+    assert "session.memories_used" in js

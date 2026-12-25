@@ -27,6 +27,8 @@ and quality tooling.
   invalid-JSON retry, empty content, and one clear 502 when invalid JSON
   repeats; a hung provider is cut off by a named 90s timeout, not retried);
   a live external endpoint remains a manual check.
+- [x] Memory versions/correction: updates archive the prior value, history is
+  readable and restorable, and sessions record which memories were used.
 
 ## Next (v0.2)
 
@@ -39,8 +41,6 @@ and quality tooling.
    granularity, and an audit view that explains what was approved.
 3. **More workflows.** Scoping, quote comparison, follow-up sequences, and
    project notes built on the same extract/draft/review loop.
-4. **Memory that is editable and explainable.** Client and preference memories
-   with recall and correction, not just inclusion in a prompt.
 
 ## Later (v0.3+)
 

@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=11" />
+    <link rel="stylesheet" href="/styles.css?v=12" />
   </head>
   <body data-lite="true">
     <div class="backdrop" aria-hidden="true">
@@ -109,9 +109,10 @@
               <input id="memoryValue" placeholder="valor" data-i18n-placeholder="memoryValue" required />
             </div>
             <button class="ghost" type="submit" data-i18n="saveMemory">Guardar</button>
-          </form>
-          <p id="memoryMessage" class="muted"></p>
-        </section>
+                      </form>
+                      <p id="memoryMessage" class="muted"></p>
+                      <div id="memoryHistory" class="memory-history"></div>
+                    </section>
       </aside>
 
       <section class="main">
@@ -145,10 +146,14 @@
                   <ul id="deliverablesList"></ul>
                 </div>
                 <div id="missingWrap" class="missing hidden">
-                  <strong data-i18n="missing">Falta confirmar</strong>
-                  <ul id="missingList"></ul>
-                </div>
-              </div>
+                                  <strong data-i18n="missing">Falta confirmar</strong>
+                                  <ul id="missingList"></ul>
+                                </div>
+                                <div id="usedMemories" class="used-memories hidden">
+                                  <strong data-i18n="usedMemories">Memoria usada</strong>
+                                  <ul id="usedMemoriesList"></ul>
+                                </div>
+                              </div>
             </article>
 
             <article class="step">
@@ -230,6 +235,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=12"></script>
+    <script src="/app.js?v=13"></script>
   </body>
 </html>
