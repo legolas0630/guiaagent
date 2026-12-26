@@ -41,6 +41,7 @@ const els = {
   closeRunModal: $("#closeRunModal"),
   cancelRun: $("#cancelRun"),
   runTranscript: $("#runTranscript"),
+  pendingWrites: $("#pendingWrites"),
   refreshHistory: $("#refreshHistory"),
   runHistory: $("#runHistory"),
   agentsStatus: $("#agentsStatus"),
@@ -49,6 +50,7 @@ const els = {
 let agents = [];
 let mcpServers = [];
 let lastRuns = [];
+let activeRunId = null;
 let settings = { mode: "full" };
 
 function escapeHtml(value) {
@@ -321,6 +323,8 @@ function openRunModal(agentId, trigger = null) {
   els.runWorkspace.value = "";
   els.runAllowWrites.checked = false;
   els.runTranscript.textContent = "";
+  els.pendingWrites.classList.add("hidden");
+  els.pendingWrites.innerHTML = "";
   els.runMessage.textContent = "";
   els.runHistory.innerHTML = "";
   loadRunHistory(agent.id);
@@ -407,10 +411,52 @@ async function loadRunHistory(agentId) {
 }
 
 function showRunTranscript(run) {
+  activeRunId = run.id;
   const transcript = formatTranscript(run.transcript) || "No transcript.";
   const steps = formatSteps(run.steps);
   els.runMessage.textContent = `Past run · ${run.status || ""} · ${run.step_count ?? 0} steps · ${run.tool_count ?? 0} tools · ${run.created_at || ""}`;
   els.runTranscript.textContent = steps ? `${transcript}\n\nSteps:\n${steps}` : transcript;
+  renderPendingWrites(run);
+}
+
+function renderPendingWrites(run) {
+  if (!els.pendingWrites) return;
+  const pending = (run.pending_writes || []).filter((item) => item.status === "pending");
+  if (!pending.length) {
+    els.pendingWrites.classList.add("hidden");
+    els.pendingWrites.innerHTML = "";
+    return;
+  }
+  els.pendingWrites.classList.remove("hidden");
+  els.pendingWrites.innerHTML = pending
+    .map(
+      (item) => `
+        <div class="pending-write">
+          <div class="row">
+            <strong>${escapeHtml(item.tool_name)}</strong>
+            <span>${escapeHtml(item.args?.path || "")}</span>
+          </div>
+          <pre>${escapeHtml(item.diff || "")}</pre>
+          <div class="row">
+            <button class="ghost" type="button" data-reject="${escapeHtml(item.id)}">Reject</button>
+            <button class="primary" type="button" data-approve="${escapeHtml(item.id)}">Approve</button>
+          </div>
+        </div>`,
+    )
+    .join("");
+}
+
+async function resolvePendingWrite(writeId, action) {
+  if (!activeRunId) return;
+  try {
+    const updated = await api(
+      `/api/agent-runs/${activeRunId}/writes/${writeId}/${action}`,
+      { method: "POST" },
+    );
+    showRunTranscript(updated);
+  } catch (error) {
+    els.runMessage.textContent = error.message;
+  }
 }
 
 async function submitRun(event) {
@@ -529,6 +575,15 @@ function bindEvents() {
         els.runMessage.textContent = error.message;
         showRunTranscript(run);
       });
+  });
+  els.pendingWrites.addEventListener("click", (event) => {
+    const approve = event.target.closest("[data-approve]");
+    if (approve) {
+      resolvePendingWrite(approve.dataset.approve, "approve");
+      return;
+    }
+    const reject = event.target.closest("[data-reject]");
+    if (reject) resolvePendingWrite(reject.dataset.reject, "reject");
   });
   els.closeRunModal.addEventListener("click", closeRunModal);
   els.cancelRun.addEventListener("click", closeRunModal);

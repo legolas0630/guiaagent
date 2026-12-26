@@ -1305,7 +1305,32 @@ textarea:focus-visible,
   gap: 6px;
   max-height: 220px;
   overflow: auto;
-  margin: 10px 0 0;
+  margin: 10px 0;
+}
+
+.pending-writes {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.pending-write {
+  display: grid;
+  gap: 8px;
+}
+
+.pending-write pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(251, 246, 234, 0.7);
+  font-size: 11px;
+  white-space: pre-wrap;
 }
 
 .run-row {

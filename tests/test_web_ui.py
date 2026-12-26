@@ -196,6 +196,10 @@ def test_agent_run_history_has_audit_detail():
     assert "tool_count" in js
     assert "guia_write_file" in js
     assert "Created" in js and "Updated" in js
+    assert "pendingWrites" in js
+    assert "renderPendingWrites" in js
+    assert "/writes/" in js
+    assert "data-approve" in js
     assert "runHistory" in read("agents.html")
 
 
@@ -205,6 +209,9 @@ def test_quote_option_selection_is_wired():
     assert "/quote-options/select" in js
     assert "data-option-index" in js
     assert "selected_quote" in js
+    assert "applyQuoteToDraft" in js
+    assert "/quote-options/apply" in js
+    assert "data-apply-index" in js
 
 
 def test_approval_audit_is_wired():

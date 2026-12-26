@@ -138,6 +138,8 @@ const I18N = {
     selectOption: "Seleccionar",
     selectedOption: "Seleccionada",
     optionSelected: "Opcion de precio seleccionada.",
+    applyToDraft: "Aplicar al borrador",
+    draftUpdatedWithQuote: "Borrador actualizado con la opción seleccionada.",
     close: "Cerrar",
     settingsIntro:
       "Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.",
@@ -284,6 +286,8 @@ const I18N = {
     selectOption: "Select",
     selectedOption: "Selected",
     optionSelected: "Price option selected.",
+    applyToDraft: "Apply to draft",
+    draftUpdatedWithQuote: "Draft updated with the selected option.",
     close: "Close",
     settingsIntro:
       "Your key is stored in the system secure store. Demo mode does not need a key.",
@@ -1083,6 +1087,9 @@ function renderQuoteOptions(options) {
           <button class="ghost select-option" type="button" data-option-index="${index}" ${selected ? "disabled" : ""}>
             ${escapeHtml(selected ? t("selectedOption") : t("selectOption"))}
           </button>
+          <button class="ghost select-option" type="button" data-apply-index="${index}">
+            ${escapeHtml(t("applyToDraft"))}
+          </button>
         </article>`;
     })
     .join("");
@@ -1112,6 +1119,22 @@ function renderActivity(activity) {
       return `<li><strong>${escapeHtml(activityLabel(item.type))}</strong><span>${escapeHtml(date)}</span>${note}</li>`;
     })
     .join("");
+}
+
+async function applyQuoteToDraft(index) {
+  if (!state.session) return;
+  try {
+    const updated = await api(
+      `/api/sessions/${state.session.id}/quote-options/apply`,
+      { method: "POST", body: { index } },
+    );
+    state.session = updated;
+    els.draft.value = updated.draft?.body || "";
+    renderQuoteOptions(updated.quote_options);
+    els.quoteOptionsMessage.textContent = t("draftUpdatedWithQuote");
+  } catch (error) {
+    els.quoteOptionsMessage.textContent = error.message;
+  }
 }
 
 async function selectQuoteOption(index) {
@@ -1263,6 +1286,11 @@ function bindEvents() {
   els.copyFollowup.addEventListener("click", copyFollowupDraft);
   els.createQuoteOptions.addEventListener("click", createQuoteOptionsDraft);
   els.quoteOptionsList.addEventListener("click", (event) => {
+    const apply = event.target.closest("[data-apply-index]");
+    if (apply) {
+      applyQuoteToDraft(Number(apply.dataset.applyIndex));
+      return;
+    }
     const button = event.target.closest("[data-option-index]");
     if (button && !button.disabled) {
       selectQuoteOption(Number(button.dataset.optionIndex));

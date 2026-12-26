@@ -96,8 +96,8 @@ future work.
 6. **Follow up** — from a reviewed session, create a follow-up email with an
    optional note, then save or copy it.
 7. **Price options** — generate three tiers (essential/standard/premium) with
-   scope, investment, timeline, and next steps. Select one and exports include
-   the chosen option.
+   scope, investment, timeline, and next steps. Select one, apply it to the draft
+   (with replace-safe markers), and exports include the chosen option.
 
 The harness is deliberately read-only in the UI. There are no email, WhatsApp,
 CRM, payment, or calendar actions in v1. That is the approval boundary: side
@@ -117,9 +117,9 @@ servers.
 Agent runs use a real tool loop: the model can request tools, the harness
 executes them under the workspace boundary, and the transcript and tool calls
 are persisted. File writes return a unified before/after diff, and the run
-detail shows Created/Updated paths with that diff. Writes are side-effecting
-and require an explicit `allow_writes` consent in the run dialog. Past runs are
-kept per agent, show step/tool counts, and can be reopened with a full
+detail shows Created/Updated paths with that diff. Writes are staged with a
+per-file diff and require approve/reject before touching the workspace. Past
+runs are kept per agent, show step/tool counts, and can be reopened with a full
 step-level audit.
 
 MCP support includes local stdio servers and HTTP MCP endpoints. Add and test a

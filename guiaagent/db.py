@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .config import db_path
+from .tools import execute_tool
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -36,6 +37,18 @@ CREATE TABLE IF NOT EXISTS draft_revisions (
     draft TEXT NOT NULL,
     created_at TEXT NOT NULL,
     FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS agent_pending_writes (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    tool_name TEXT NOT NULL,
+    args TEXT NOT NULL,
+    workspace_root TEXT NOT NULL,
+    diff TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    result TEXT,
+    created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS messages (
@@ -453,6 +466,63 @@ def select_quote_option(
         conn.execute(
             "UPDATE sessions SET selected_quote = ?, updated_at = ? WHERE id = ?",
             (json.dumps(selected, ensure_ascii=False), _now(), session_id),
+        )
+    return get_session(session_id)
+
+
+def apply_quote_option(
+    session_id: str, option_index: int
+) -> dict[str, Any] | None:
+    session = get_session(session_id)
+    if not session:
+        return None
+    options = (session.get("quote_options") or {}).get("options") or []
+    if option_index < 0 or option_index >= len(options):
+        return None
+    selected = options[option_index]
+    draft = session.get("draft")
+    if not draft:
+        return None
+    marker = "<!-- guia-agent-selected-quote -->"
+    end_marker = "<!-- /guia-agent-selected-quote -->"
+    section = [
+            marker,
+            "## Selected quote",
+            "",
+            f"Option: {selected.get('name', '—')}",
+            f"Investment: {selected.get('investment', '—')}",
+            f"Timeline: {selected.get('timeline', '—')}",
+            "",
+            f"Scope: {selected.get('scope', '—')}",
+        ]
+    steps = selected.get("next_steps") or []
+    if steps:
+        section.extend(["", "Next steps:", ""])
+        section.extend(f"- {step}" for step in steps)
+    section.append(end_marker)
+    body = draft.get("body") or ""
+    if marker in body:
+        start = body.index(marker)
+        end = body.find(end_marker, start)
+        if end != -1:
+            end += len(end_marker)
+            body = body[:start] + "\n".join(section) + body[end:]
+        else:
+            body = body[:start] + "\n".join(section)
+    else:
+        body = body.rstrip() + "\n\n" + "\n".join(section)
+    new_draft = {**draft, "body": body}
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET selected_quote = ?, draft = ?, draft_at = ?, "
+            "status = 'ready', updated_at = ? WHERE id = ?",
+            (
+                json.dumps(selected, ensure_ascii=False),
+                json.dumps(new_draft, ensure_ascii=False),
+                _now(),
+                _now(),
+                session_id,
+            ),
         )
     return get_session(session_id)
 
@@ -1023,6 +1093,103 @@ def list_agent_runs(agent_id: str | None = None) -> list[dict[str, Any]]:
     return result
 
 
+def _pending_row(row: sqlite3.Row) -> dict[str, Any]:
+    item = dict(row)
+    for key in ("args", "result"):
+        value = item.get(key)
+        if value:
+            try:
+                item[key] = json.loads(value)
+            except json.JSONDecodeError:
+                pass
+    return item
+
+
+def list_pending_writes(run_id: str) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM agent_pending_writes WHERE run_id = ? "
+            "ORDER BY created_at ASC",
+            (run_id,),
+        ).fetchall()
+    return [_pending_row(row) for row in rows]
+
+
+def get_pending_write(write_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM agent_pending_writes WHERE id = ?", (write_id,)
+        ).fetchone()
+    return _pending_row(row) if row else None
+
+
+def stage_pending_write(
+    run_id: str,
+    tool_name: str,
+    args: dict[str, Any],
+    workspace_root: str,
+    diff: str,
+) -> dict[str, Any]:
+    write_id = uuid.uuid4().hex
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO agent_pending_writes "
+            "(id, run_id, tool_name, args, workspace_root, diff, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)",
+            (
+                write_id,
+                run_id,
+                tool_name,
+                json.dumps(args, ensure_ascii=False),
+                workspace_root,
+                diff,
+                now,
+            ),
+        )
+    return get_pending_write(write_id)  # type: ignore[return-value]
+
+
+def resolve_pending_write(
+    run_id: str, write_id: str, action: str
+) -> dict[str, Any] | None:
+    pending = get_pending_write(write_id)
+    if not pending or pending["run_id"] != run_id or pending["status"] != "pending":
+        return None
+    if action == "approve":
+        result = execute_tool(
+            pending["tool_name"],
+            pending["args"],
+            workspace_root=pending["workspace_root"],
+            approved=True,
+        )
+    else:
+        result = {"ok": False, "error": "Write rejected."}
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE agent_pending_writes SET status = ?, result = ? WHERE id = ?",
+            (
+                "approved" if action == "approve" else "rejected",
+                json.dumps(result, ensure_ascii=False),
+                write_id,
+            ),
+        )
+        conn.execute(
+            "UPDATE agent_steps SET content = ?, tool_result = ? "
+            "WHERE id = (SELECT id FROM agent_steps "
+            "WHERE run_id = ? AND tool_name = ? AND tool_args = ? "
+            "ORDER BY id DESC LIMIT 1)",
+            (
+                json.dumps(result, ensure_ascii=False),
+                json.dumps(result, ensure_ascii=False),
+                run_id,
+                pending["tool_name"],
+                json.dumps(pending["args"], ensure_ascii=False),
+            ),
+        )
+    return get_pending_write(write_id)
+
+
 def get_agent_run(run_id: str) -> dict[str, Any] | None:
     with get_conn() as conn:
         row = conn.execute(
@@ -1057,4 +1224,5 @@ def get_agent_run(run_id: str) -> dict[str, Any] | None:
                 except json.JSONDecodeError:
                     pass
         item["steps"].append(step)
+    item["pending_writes"] = list_pending_writes(run_id)
     return item

@@ -128,6 +128,10 @@ class SelectQuoteIn(BaseModel):
     index: int
 
 
+class ApplyQuoteIn(BaseModel):
+    index: int
+
+
 class MemoryIn(BaseModel):
     key: str
     value: str
@@ -422,6 +426,19 @@ def select_quote_option(session_id: str, payload: SelectQuoteIn) -> dict[str, An
     return updated
 
 
+@app.post("/api/sessions/{session_id}/quote-options/apply")
+def apply_quote_option(session_id: str, payload: ApplyQuoteIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    session = db.get_session(session_id)
+    if not session.get("draft"):
+        raise HTTPException(status_code=409, detail="Session has no draft yet.")
+    updated = db.apply_quote_option(session_id, payload.index)
+    if not updated:
+        raise HTTPException(status_code=400, detail="Invalid quote option index.")
+    return updated
+
+
 @app.post("/api/sessions/{session_id}/export")
 def export_session(session_id: str) -> dict[str, str]:
     session = db.get_session(session_id)
@@ -708,6 +725,42 @@ def agent_run_detail(run_id: str) -> dict[str, Any]:
     if not run:
         raise HTTPException(status_code=404, detail="Agent run not found.")
     return run
+
+
+def _finalize_pending_run(run_id: str) -> dict[str, Any]:
+    run = db.get_agent_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Agent run not found.")
+    pending = [item for item in run.get("pending_writes", []) if item["status"] == "pending"]
+    if not pending:
+        approved = any(item["status"] == "approved" for item in run["pending_writes"])
+        response = "Writes approved." if approved else "Writes rejected."
+        db.finish_agent_run(
+            run_id,
+            response=response,
+            transcript=run["transcript"],
+            status="completed",
+        )
+        run = db.get_agent_run(run_id)
+    return run
+
+
+@app.post("/api/agent-runs/{run_id}/writes/{write_id}/approve")
+def approve_pending_write(run_id: str, write_id: str) -> dict[str, Any]:
+    _ensure_full("Agent runs")
+    pending = db.resolve_pending_write(run_id, write_id, "approve")
+    if not pending:
+        raise HTTPException(status_code=404, detail="Pending write not found.")
+    return _finalize_pending_run(run_id)
+
+
+@app.post("/api/agent-runs/{run_id}/writes/{write_id}/reject")
+def reject_pending_write(run_id: str, write_id: str) -> dict[str, Any]:
+    _ensure_full("Agent runs")
+    pending = db.resolve_pending_write(run_id, write_id, "reject")
+    if not pending:
+        raise HTTPException(status_code=404, detail="Pending write not found.")
+    return _finalize_pending_run(run_id)
 
 
 @app.get("/api/agents/{agent_id}/runs")

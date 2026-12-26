@@ -71,6 +71,31 @@ def list_files(args: dict[str, Any], root: Path) -> dict[str, Any]:
     return {"path": str(path), "entries": entries}
 
 
+def preview_write_file(args: dict[str, Any], root: Path) -> dict[str, Any]:
+    root = Path(root)
+    path = _resolve(root, str(args.get("path", "")))
+    content = str(args.get("content", ""))
+    existed = path.exists()
+    before = path.read_text(encoding="utf-8", errors="replace") if existed else ""
+    diff = "\n".join(
+        difflib.unified_diff(
+            before.splitlines(),
+            content.splitlines(),
+            fromfile="before",
+            tofile="after",
+            lineterm="",
+        )
+    )
+    if len(diff) > 20_000:
+        diff = diff[:20_000] + "\n[truncated]"
+    return {
+        "path": str(path),
+        "bytes": len(content.encode("utf-8")),
+        "created": not existed,
+        "diff": diff,
+    }
+
+
 def write_file(args: dict[str, Any], root: Path) -> dict[str, Any]:
     path = _resolve(root, str(args.get("path", "")))
     content = str(args.get("content", ""))

@@ -58,6 +58,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - File-write audit: `guia_write_file` now returns `created` and a unified diff
   (capped at 20k characters). The run detail shows Created/Updated paths and
   the diff, and new runs reload from `/api/agent-runs/{run_id}` to render steps.
+- Apply selected quote to draft: `POST .../quote-options/apply` inserts or
+  replaces a marked `## Selected quote` section without duplicating it.
+- Per-file write approval: agent `guia_write_file` calls are staged in
+  `agent_pending_writes` with a diff; `POST .../writes/{id}/approve` or
+  `/reject` executes or skips each file, then finalizes the run.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

@@ -88,6 +88,37 @@ def test_select_quote_option_and_export(client):
     assert "Estándar" in content
 
 
+def test_apply_quote_to_draft(client):
+    session = _make_session(client)
+    client.post(f"/api/sessions/{session['id']}/quote-options", json={})
+    response = client.post(
+        f"/api/sessions/{session['id']}/quote-options/apply",
+        json={"index": 1},
+    )
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["selected_quote"]["name"] == "Estándar"
+    assert "## Selected quote" in updated["draft"]["body"]
+    assert "Estándar" in updated["draft"]["body"]
+
+    again = client.post(
+        f"/api/sessions/{session['id']}/quote-options/apply",
+        json={"index": 1},
+    )
+    assert again.status_code == 200
+    assert again.json()["draft"]["body"].count("## Selected quote") == 1
+
+
+def test_apply_invalid_quote_option_is_400(client):
+    session = _make_session(client)
+    client.post(f"/api/sessions/{session['id']}/quote-options", json={})
+    response = client.post(
+        f"/api/sessions/{session['id']}/quote-options/apply",
+        json={"index": 99},
+    )
+    assert response.status_code == 400
+
+
 def test_select_invalid_quote_option_is_400(client):
     session = _make_session(client)
     client.post(f"/api/sessions/{session['id']}/quote-options", json={})

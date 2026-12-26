@@ -9,7 +9,7 @@ from . import db
 from .config import Settings
 from .llm import LLMError, chat_tool_call
 from .mcp import MCPClient, MCPError
-from .tools import execute_tool, tool_api_schemas
+from .tools import execute_tool, preview_write_file, tool_api_schemas
 
 
 class MCPManager:
@@ -95,6 +95,7 @@ def run_agent(
         if server
     ]
     manager = MCPManager(mcp_servers)
+    pending_writes: list[dict[str, Any]] = []
     transcript: list[dict[str, Any]] = [
         {"role": "system", "content": agent.get("system_prompt") or ""},
         {"role": "user", "content": message},
@@ -148,6 +149,23 @@ def run_agent(
                         result = {"ok": False, "error": "Invalid MCP tool name."}
                     else:
                         result = manager.call(parts[1], parts[2], arguments)
+                elif allow_writes and name == "guia_write_file":
+                    preview = preview_write_file(arguments, workspace_root)
+                    staged = db.stage_pending_write(
+                        run_id,
+                        name,
+                        arguments,
+                        workspace_root,
+                        preview["diff"],
+                    )
+                    pending_writes.append(staged)
+                    result = {
+                        "ok": True,
+                        "pending": True,
+                        "write_id": staged["id"],
+                        "path": preview["path"],
+                        "diff": preview["diff"],
+                    }
                 elif allow_writes:
                     result = execute_tool(
                         name,
@@ -176,6 +194,23 @@ def run_agent(
                     tool_args=arguments,
                     tool_result=result,
                 )
+
+            if pending_writes:
+                response = f"{len(pending_writes)} write(s) awaiting approval."
+                db.finish_agent_run(
+                    run_id,
+                    response=response,
+                    transcript=transcript,
+                    status="awaiting_approval",
+                )
+                return {
+                    "run_id": run_id,
+                    "status": "awaiting_approval",
+                    "response": response,
+                    "transcript": transcript,
+                    "steps": step,
+                    "pending_writes": pending_writes,
+                }
 
         response = "Maximum steps reached before a final answer."
         db.finish_agent_run(
