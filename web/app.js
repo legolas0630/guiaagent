@@ -28,6 +28,11 @@ const els = {
   saveFollowup: $("#saveFollowup"),
   copyFollowup: $("#copyFollowup"),
   followupMessage: $("#followupMessage"),
+  quoteOptionsPanel: $("#quoteOptionsPanel"),
+  quoteOptionsNote: $("#quoteOptionsNote"),
+  createQuoteOptions: $("#createQuoteOptions"),
+  quoteOptionsList: $("#quoteOptionsList"),
+  quoteOptionsMessage: $("#quoteOptionsMessage"),
   templateManager: $("#templateManager"),
   templateForm: $("#templateForm"),
   templateId: $("#templateId"),
@@ -110,6 +115,13 @@ const I18N = {
     followupSaved: "Seguimiento guardado.",
     followupCopied: "Seguimiento copiado.",
     followupError: "No se pudo crear el seguimiento.",
+    quoteOptionsNote: "Nota para las opciones",
+    quoteOptionsPlaceholder: "Ej.: priorizar precio",
+    createQuoteOptions: "Crear opciones de precio",
+    quoteOptionsEmpty: "Aún no hay opciones de precio.",
+    quoteOptionsRecommended: "Recomendada",
+    quoteOptionsCreated: "Opciones de precio creadas.",
+    quoteOptionsError: "No se pudieron crear las opciones de precio.",
     close: "Cerrar",
     settingsIntro:
       "Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.",
@@ -220,6 +232,13 @@ const I18N = {
     followupSaved: "Follow-up saved.",
     followupCopied: "Follow-up copied.",
     followupError: "Could not create the follow-up.",
+    quoteOptionsNote: "Note for the options",
+    quoteOptionsPlaceholder: "e.g. prioritize price",
+    createQuoteOptions: "Create price options",
+    quoteOptionsEmpty: "No price options yet.",
+    quoteOptionsRecommended: "Recommended",
+    quoteOptionsCreated: "Price options created.",
+    quoteOptionsError: "Could not create price options.",
     close: "Close",
     settingsIntro:
       "Your key is stored in the system secure store. Demo mode does not need a key.",
@@ -691,6 +710,11 @@ function renderSession(session) {
     els.followupMessage.textContent = "";
   }
 
+  if (els.quoteOptionsPanel) {
+    els.quoteOptionsPanel.classList.remove("hidden");
+    renderQuoteOptions(session.quote_options);
+  }
+
   els.draft.value = session.draft?.body || "";
   els.draftNote.textContent =
     session.status === "approved" ? t("approved") : t("draftLoaded");
@@ -851,6 +875,44 @@ async function copyFollowupDraft() {
   }
 }
 
+function renderQuoteOptions(options) {
+  if (!els.quoteOptionsList) return;
+  if (!options || !Array.isArray(options.options) || !options.options.length) {
+    els.quoteOptionsList.innerHTML = `<p class="muted">${escapeHtml(t("quoteOptionsEmpty"))}</p>`;
+    return;
+  }
+  els.quoteOptionsList.innerHTML = options.options
+    .map((option) => {
+      const recommended = option.name === options.recommendation;
+      const steps = Array.isArray(option.next_steps) ? option.next_steps : [];
+      return `
+        <article class="quote-card ${recommended ? "recommended" : ""}">
+          <h3>${escapeHtml(option.name)}${recommended ? ` <span class="mini-badge">${escapeHtml(t("quoteOptionsRecommended"))}</span>` : ""}</h3>
+          <p>${escapeHtml(option.scope || "")}</p>
+          <p class="quote-price">${escapeHtml(option.investment || "—")}</p>
+          <p>${escapeHtml(option.timeline || "—")}</p>
+          ${steps.length ? `<ul>${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ul>` : ""}
+        </article>`;
+    })
+    .join("");
+}
+
+async function createQuoteOptionsDraft() {
+  if (!state.session) return;
+  els.quoteOptionsMessage.textContent = "…";
+  try {
+    const updated = await api(`/api/sessions/${state.session.id}/quote-options`, {
+      method: "POST",
+      body: { note: els.quoteOptionsNote.value.trim() },
+    });
+    state.session = updated;
+    renderQuoteOptions(updated.quote_options);
+    els.quoteOptionsMessage.textContent = t("quoteOptionsCreated");
+  } catch (error) {
+    els.quoteOptionsMessage.textContent = error.message || t("quoteOptionsError");
+  }
+}
+
 function download(filename, content) {
   const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -948,6 +1010,7 @@ function bindEvents() {
   els.createFollowup.addEventListener("click", createFollowup);
   els.saveFollowup.addEventListener("click", saveFollowupDraft);
   els.copyFollowup.addEventListener("click", copyFollowupDraft);
+  els.createQuoteOptions.addEventListener("click", createQuoteOptionsDraft);
   els.draft.addEventListener("input", () => {
     state.dirty = true;
     els.draftNote.textContent = t("draftLoaded");

@@ -592,6 +592,154 @@ def build_followup(
         raise RuntimeError(f"Follow-up failed: {exc}") from exc
 
 
+QUOTE_OPTIONS_SYSTEM = {
+    "es": (
+        "Eres Guia, asistente de cotización para freelancers. A partir de la "
+        "extracción y el borrador, propón tres opciones de obra (esencial, "
+        "estándar y premium) con alcance, inversión, plazo y siguientes pasos. "
+        "No inventes datos que no estén disponibles; si falta un dato, usa "
+        "'Por confirmar'. Responde con un objeto JSON válido y nada más."
+    ),
+    "en": (
+        "You are Guia, a quoting assistant for freelancers. Based on the extraction "
+        "and draft, propose three project tiers (essential, standard, premium) with "
+        "scope, investment, timeline, and next steps. Do not invent missing data; "
+        "use 'TBD' when a value is unavailable. Reply with one valid JSON object "
+        "and nothing else."
+    ),
+}
+
+QUOTE_OPTIONS_USER = {
+    "es": (
+        "Crea las opciones con: note, options (lista de objetos con name, scope, "
+        "investment, timeline, next_steps) y recommendation (nombre de la opción "
+        "recomendada)."
+    ),
+    "en": (
+        "Create the options with: note, options (list of objects with name, scope, "
+        "investment, timeline, next_steps) and recommendation (recommended option name)."
+    ),
+}
+
+
+def _budget_amount(budget: str) -> float | None:
+    match = re.search(r"(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)", budget or "")
+    if not match:
+        return None
+    try:
+        return float(match.group(1).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _budget_currency(budget: str) -> str:
+    upper = (budget or "").upper()
+    if "MXN" in upper or "PESO" in upper:
+        return "MXN"
+    if "USD" in upper or "DÓLAR" in upper:
+        return "USD"
+    return ""
+
+
+def _scale_budget(budget: str, factor: float) -> str:
+    amount = _budget_amount(budget or "")
+    if amount is None:
+        return budget or ("Por confirmar" if not (budget or "").upper().startswith("TBD") else "TBD")
+    currency = _budget_currency(budget or "")
+    return f"${amount * factor:,.0f}" + (f" {currency}" if currency else "")
+
+
+def mock_quote_options(
+    extraction: dict[str, Any],
+    draft: dict[str, Any],
+    locale: str = "es",
+    note: str = "",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    es = locale.lower().startswith("es")
+    deliverables = extraction.get("deliverables") or []
+    base_scope = "; ".join(deliverables) or (
+        "el servicio acordado" if es else "the agreed service"
+    )
+    deadline = extraction.get("deadline") or ("Por confirmar" if es else "TBD")
+    budget = extraction.get("budget") or ("Por confirmar" if es else "TBD")
+    tiers = (
+        (
+            "Esencial" if es else "Essential",
+            "Alcance base: " + base_scope + ".",
+            "Core scope: " + base_scope + ".",
+            1.0,
+        ),
+        (
+            "Estándar" if es else "Standard",
+            "Alcance base más formulario, blog o integraciones según el caso.",
+            "Core scope plus form, blog, or integrations as needed.",
+            1.25,
+        ),
+        (
+            "Premium" if es else "Premium",
+            "Alcance base más soporte y ajustes adicionales.",
+            "Core scope plus support and additional adjustments.",
+            1.5,
+        ),
+    )
+    options = []
+    for name, scope_es, scope_en, factor in tiers:
+        scope = scope_es if es else scope_en
+        options.append(
+            {
+                "name": name,
+                "scope": scope,
+                "investment": _scale_budget(budget, factor),
+                "timeline": deadline,
+                "next_steps": [
+                    "Confirmar alcance" if es else "Confirm scope",
+                    "Ajustar presupuesto" if es else "Adjust budget",
+                    "Aprobar y comenzar" if es else "Approve and start",
+                ],
+            }
+        )
+    return {
+        "note": note.strip(),
+        "options": options,
+        "recommendation": "Estándar" if es else "Standard",
+    }
+
+
+def build_quote_options(
+    settings: Settings,
+    extraction: dict[str, Any],
+    draft: dict[str, Any],
+    locale: str = "es",
+    note: str = "",
+    template: dict[str, Any] | None = None,
+    memories: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    if settings.mock:
+        return mock_quote_options(
+            extraction,
+            draft,
+            locale,
+            note=note,
+            template=template,
+            memories=memories,
+        )
+    lang = "es" if locale.lower().startswith("es") else "en"
+    user = (
+        QUOTE_OPTIONS_USER[lang]
+        + f"\n\nNOTE:\n{note or '(sin nota)'}"
+        + "\n\nEXTRACTION:\n"
+        + json.dumps(extraction, ensure_ascii=False)
+        + "\n\nDRAFT:\n"
+        + json.dumps(draft, ensure_ascii=False)
+    )
+    try:
+        return chat_json(settings, QUOTE_OPTIONS_SYSTEM[lang], user)
+    except LLMError as exc:
+        raise RuntimeError(f"Quote options failed: {exc}") from exc
+
+
 def extract(
     settings: Settings,
     input_text: str,

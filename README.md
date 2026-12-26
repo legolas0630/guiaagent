@@ -89,6 +89,8 @@ future work.
    simple memory table for future workflow extensions.
 6. **Follow up** — from a reviewed session, create a follow-up email with an
    optional note, then save or copy it.
+7. **Price options** — generate three tiers (essential/standard/premium) with
+   scope, investment, timeline, and next steps.
 
 The harness is deliberately read-only in the UI. There are no email, WhatsApp,
 CRM, payment, or calendar actions in v1. That is the approval boundary: side

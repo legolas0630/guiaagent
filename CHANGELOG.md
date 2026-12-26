@@ -31,6 +31,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Follow-up drafts: create a follow-up from a reviewed session with an
   optional note, save the edited draft, and copy it. The follow-up reuses the
   session extraction/draft, memories, and optional template.
+- Quote options: generate three tiers (essential/standard/premium) with scope,
+  scaled investment, timeline, and next steps, stored on the session; the UI
+  shows a comparison with the recommended tier highlighted.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

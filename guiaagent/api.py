@@ -33,7 +33,7 @@ from .templates import (
     list_templates,
     update_template,
 )
-from .workflow import MAX_CONTEXT_FILES, build_followup, run_workflow
+from .workflow import MAX_CONTEXT_FILES, build_followup, build_quote_options, run_workflow
 
 def _web_dir() -> Path:
     """Locate the static web assets.
@@ -134,6 +134,11 @@ class FollowupIn(BaseModel):
 
 class FollowupSaveIn(BaseModel):
     draft: dict[str, Any]
+
+
+class QuoteOptionsIn(BaseModel):
+    note: str = ""
+    template_id: str | None = None
 
 
 class TemplateIn(BaseModel):
@@ -405,6 +410,31 @@ def save_followup(session_id: str, payload: FollowupSaveIn) -> dict[str, Any]:
     if not db.get_session(session_id):
         raise HTTPException(status_code=404, detail="Session not found.")
     db.save_followup(session_id, payload.draft)
+    return db.get_session(session_id)
+
+
+@app.post("/api/sessions/{session_id}/quote-options")
+def create_quote_options(session_id: str, payload: QuoteOptionsIn) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    extraction = session.get("extraction")
+    draft = session.get("draft")
+    if not extraction or not draft:
+        raise HTTPException(status_code=409, detail="Session has no extraction/draft yet.")
+    template = get_template(payload.template_id) if payload.template_id else None
+    if payload.template_id and not template:
+        raise HTTPException(status_code=400, detail="Template not found.")
+    options = build_quote_options(
+        load_settings(),
+        extraction,
+        draft,
+        session.get("locale", "es"),
+        note=payload.note,
+        template=template,
+        memories=db.list_memories(),
+    )
+    db.save_quote_options(session_id, options)
     return db.get_session(session_id)
 
 

@@ -147,3 +147,15 @@ def test_followup_workflow_is_wired():
     assert "createFollowup" in js
     assert "saveFollowupDraft" in js
     assert "/followup" in js
+
+
+def test_quote_options_workflow_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="quoteOptionsPanel"' in html, page
+        assert 'id="createQuoteOptions"' in html, page
+        assert 'id="quoteOptionsList"' in html, page
+    js = read("app.js")
+    assert "createQuoteOptionsDraft" in js
+    assert "renderQuoteOptions" in js
+    assert "/quote-options" in js

@@ -146,6 +146,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN memories_used TEXT")
         if "followup" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN followup TEXT")
+        if "quote_options" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN quote_options TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -189,6 +191,9 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         if "memories_used" in row.keys()
         else None,
         "followup": _json_or_none(row["followup"]) if "followup" in row.keys() else None,
+        "quote_options": _json_or_none(row["quote_options"])
+        if "quote_options" in row.keys()
+        else None,
     }
 
 
@@ -346,6 +351,14 @@ def save_followup(session_id: str, followup: dict[str, Any]) -> None:
         conn.execute(
             "UPDATE sessions SET followup = ?, updated_at = ? WHERE id = ?",
             (json.dumps(followup, ensure_ascii=False), _now(), session_id),
+        )
+
+
+def save_quote_options(session_id: str, options: dict[str, Any]) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET quote_options = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(options, ensure_ascii=False), _now(), session_id),
         )
 
 
