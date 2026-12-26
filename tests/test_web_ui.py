@@ -194,6 +194,8 @@ def test_agent_run_history_has_audit_detail():
     assert "/api/agent-runs/" in js
     assert "step_count" in js
     assert "tool_count" in js
+    assert "guia_write_file" in js
+    assert "Created" in js and "Updated" in js
     assert "runHistory" in read("agents.html")
 
 

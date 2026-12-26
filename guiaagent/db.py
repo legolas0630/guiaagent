@@ -1046,5 +1046,15 @@ def get_agent_run(run_id: str) -> dict[str, Any] | None:
             "SELECT * FROM agent_steps WHERE run_id = ? ORDER BY step ASC",
             (run_id,),
         ).fetchall()
-    item["steps"] = [dict(step) for step in steps]
+    item["steps"] = []
+    for row in steps:
+        step = dict(row)
+        for key in ("tool_args", "tool_result"):
+            value = step.get(key)
+            if value:
+                try:
+                    step[key] = json.loads(value)
+                except json.JSONDecodeError:
+                    pass
+        item["steps"].append(step)
     return item

@@ -342,8 +342,24 @@ function formatSteps(steps) {
   return steps
     .map((step) => {
       const tool = step.tool_name ? ` → ${step.tool_name}` : "";
-      const args = step.tool_args ? ` ${step.tool_args}` : "";
-      const result = step.tool_result ? `\n   result: ${step.tool_result}` : "";
+      const args = step.tool_args ? ` ${JSON.stringify(step.tool_args)}` : "";
+      let result = "";
+      if (step.tool_result) {
+        let value = step.tool_result;
+        if (typeof value === "string") {
+          try {
+            value = JSON.parse(value);
+          } catch {
+            value = step.tool_result;
+          }
+        }
+        if (step.tool_name === "guia_write_file" && value?.result) {
+          const write = value.result;
+          result = `\n   ${write.created ? "Created" : "Updated"} ${write.path}\n${write.diff || "(no changes)"}`;
+        } else {
+          result = `\n   result: ${step.tool_result}`;
+        }
+      }
       return `step ${step.step}: ${step.role}${tool}${args}${result}`;
     })
     .join("\n");
@@ -412,7 +428,12 @@ async function submitRun(event) {
       },
     });
     els.runMessage.textContent = `${data.status} · ${Array.isArray(data.steps) ? data.steps.length : data.steps ?? 0} steps`;
-    renderTranscript(data);
+    try {
+      const detail = await api(`/api/agent-runs/${data.run_id}`);
+      showRunTranscript(detail);
+    } catch {
+      renderTranscript(data);
+    }
   } catch (error) {
     els.runMessage.textContent = error.message;
   }

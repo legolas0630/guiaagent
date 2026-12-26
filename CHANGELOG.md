@@ -55,6 +55,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Revision comparison: `GET /api/sessions/{id}/revisions/{revision_id}/diff`
   returns a unified diff between a saved revision and the current draft; the
   UI adds a Compare action beside Restore.
+- File-write audit: `guia_write_file` now returns `created` and a unified diff
+  (capped at 20k characters). The run detail shows Created/Updated paths and
+  the diff, and new runs reload from `/api/agent-runs/{run_id}` to render steps.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

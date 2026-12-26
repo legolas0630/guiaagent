@@ -8,6 +8,7 @@ in the UI yet.
 
 from __future__ import annotations
 
+import difflib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,9 +74,27 @@ def list_files(args: dict[str, Any], root: Path) -> dict[str, Any]:
 def write_file(args: dict[str, Any], root: Path) -> dict[str, Any]:
     path = _resolve(root, str(args.get("path", "")))
     content = str(args.get("content", ""))
+    existed = path.exists()
+    before = path.read_text(encoding="utf-8", errors="replace") if existed else ""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
-    return {"path": str(path), "bytes": len(content.encode("utf-8"))}
+    diff = "\n".join(
+        difflib.unified_diff(
+            before.splitlines(),
+            content.splitlines(),
+            fromfile="before",
+            tofile="after",
+            lineterm="",
+        )
+    )
+    if len(diff) > 20_000:
+        diff = diff[:20_000] + "\n[truncated]"
+    return {
+        "path": str(path),
+        "bytes": len(content.encode("utf-8")),
+        "created": not existed,
+        "diff": diff,
+    }
 
 
 TOOLS: dict[str, Tool] = {

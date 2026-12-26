@@ -15,6 +15,7 @@ tree on `main`, not a plan.
 | Agent JSON import/export with ID validation | Working, covered by tests |
 | Templates and local memory | Working, including custom saved templates, memory versions/correction, and used-memory tracing |
 | Per-agent run history | Working, with step/tool counts and a detail view |
+| File-write audit: write results include a unified before/after diff | Working |
 | Follow-up drafts from a session, with notes and save/copy | Working |
 | Review loop: approve with note/timestamp or request changes with note/timestamp; exports include both sections | Working |
 | Session activity timeline: intake, extraction, draft, price options, follow-up, changes, and approval with timestamps | Working |
@@ -34,7 +35,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **107 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **108 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
