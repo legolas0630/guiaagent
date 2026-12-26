@@ -63,6 +63,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Per-file write approval: agent `guia_write_file` calls are staged in
   `agent_pending_writes` with a diff; `POST .../writes/{id}/approve` or
   `/reject` executes or skips each file, then finalizes the run.
+- JSON session export: `GET /api/sessions/{id}/export.json` returns the full
+  session plus draft revisions and activity as a downloadable attachment; the
+  workflow/Lite UI adds an Export JSON button.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

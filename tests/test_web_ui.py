@@ -161,6 +161,16 @@ def test_quote_options_workflow_is_wired():
     assert "/quote-options" in js
 
 
+def test_export_json_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="exportJsonBtn"' in html, page
+    js = read("app.js")
+    assert "exportJson" in js
+    assert "/export.json" in js
+    assert "jsonExported" in js
+
+
 def test_draft_revisions_are_wired():
     for page in ("index.html", "lite.html"):
         html = read(page)

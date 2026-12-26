@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import re
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -437,6 +438,27 @@ def apply_quote_option(session_id: str, payload: ApplyQuoteIn) -> dict[str, Any]
     if not updated:
         raise HTTPException(status_code=400, detail="Invalid quote option index.")
     return updated
+
+
+@app.get("/api/sessions/{session_id}/export.json")
+def export_session_json(session_id: str) -> JSONResponse:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    payload = {
+        "schema_version": 1,
+        "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "session": session,
+        "draft_revisions": db.list_draft_revisions(session_id),
+    }
+    return JSONResponse(
+        payload,
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="guiaagent-{session_id[:8]}.json"'
+            )
+        },
+    )
 
 
 @app.post("/api/sessions/{session_id}/export")

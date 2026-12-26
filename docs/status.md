@@ -25,6 +25,7 @@ tree on `main`, not a plan.
 | Quote options: three tiers with scope, investment, timeline, and next steps | Working |
 | Quote option selection: choose a tier, highlight it, and include it in exports | Working |
 | Apply selected quote to draft: inserts/replaces a marked Selected quote section | Working |
+| JSON session export: session plus revisions/activity/downloadable file | Working |
 | Per-file write approval: agent writes are staged with a diff; approve/reject each file | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
@@ -37,7 +38,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **113 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **116 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

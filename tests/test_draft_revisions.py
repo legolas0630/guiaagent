@@ -76,3 +76,29 @@ def test_revision_diff_missing_is_404(client):
     session = _make_session(client)
     response = client.get(f"/api/sessions/{session['id']}/revisions/missing/diff")
     assert response.status_code == 404
+
+
+def test_export_json_includes_session_revisions_and_activity(client):
+    session = _make_session(client)
+    client.post(f"/api/sessions/{session['id']}/draft", json=_draft("v2"))
+    client.post(f"/api/sessions/{session['id']}/quote-options", json={})
+    client.post(
+        f"/api/sessions/{session['id']}/quote-options/apply",
+        json={"index": 1},
+    )
+
+    response = client.get(f"/api/sessions/{session['id']}/export.json")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["schema_version"] == 1
+    assert payload["session"]["id"] == session["id"]
+    assert "## Selected quote" in payload["session"]["draft"]["body"]
+    assert payload["session"]["selected_quote"]["name"] == "Estándar"
+    assert len(payload["draft_revisions"]) >= 1
+    activity_types = {item["type"] for item in payload["session"]["activity"]}
+    assert "draft" in activity_types
+    assert "quote_options" in activity_types
+
+
+def test_export_json_missing_session_is_404(client):
+    assert client.get("/api/sessions/missing/export.json").status_code == 404

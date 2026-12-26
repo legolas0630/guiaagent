@@ -71,6 +71,7 @@ const els = {
   saveBtn: $("#saveBtn"),
   approveBtn: $("#approveBtn"),
   exportBtn: $("#exportBtn"),
+  exportJsonBtn: $("#exportJsonBtn"),
   nextSteps: $("#nextSteps"),
   settingsModal: $("#settingsModal"),
   closeSettings: $("#closeSettings"),
@@ -183,6 +184,8 @@ const I18N = {
     settingsSaved: "Ajustes guardados.",
     draftLoaded: "Borrador cargado. Edítalo y guarda cuando quieras.",
     exported: "Exportación descargada.",
+    exportJson: "Exportar JSON",
+    jsonExported: "JSON descargado.",
     statusRunning: "Creando",
     statusReady: "En revisión",
     statusApproved: "Aprobado",
@@ -331,6 +334,8 @@ const I18N = {
     settingsSaved: "Settings saved.",
     draftLoaded: "Draft loaded. Edit it and save whenever you like.",
     exported: "Export downloaded.",
+    exportJson: "Export JSON",
+    jsonExported: "JSON downloaded.",
     statusRunning: "Creating",
     statusReady: "Under review",
     statusApproved: "Approved",
@@ -1010,6 +1015,26 @@ async function restoreRevision(revisionId) {
   }
 }
 
+async function exportJson() {
+  if (!state.session) return;
+  try {
+    const response = await fetch(`/api/sessions/${state.session.id}/export.json`);
+    if (!response.ok) throw new Error("Request failed.");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `guiaagent-${state.session.id.slice(0, 8)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    els.draftNote.textContent = t("jsonExported");
+  } catch (error) {
+    els.draftNote.textContent = error.message;
+  }
+}
+
 async function copyDraft() {
   try {
     await navigator.clipboard.writeText(els.draft.value);
@@ -1281,6 +1306,7 @@ function bindEvents() {
     els.revisionDiff.classList.add("hidden");
   });
   els.exportBtn.addEventListener("click", exportDraft);
+  els.exportJsonBtn.addEventListener("click", exportJson);
   els.createFollowup.addEventListener("click", createFollowup);
   els.saveFollowup.addEventListener("click", saveFollowupDraft);
   els.copyFollowup.addEventListener("click", copyFollowupDraft);

@@ -86,7 +86,8 @@ future work.
 4. **Review** — edit the draft in place. Saving updates the session; approving
    records an optional note and timestamp, and requesting changes records a
    note and timestamp and returns the draft for another round. Exporting a
-   Markdown file includes the approval or changes section. The session timeline
+   Markdown file includes the approval or changes section; a separate JSON
+   export includes the session, revisions, and activity. The session timeline
    records the intake, extraction, draft, price options, follow-up, changes,
    and approval events with timestamps. Previous drafts are kept as revisions
    and can be restored. You can compare any revision with the current draft
