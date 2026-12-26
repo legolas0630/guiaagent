@@ -123,6 +123,10 @@ class ChangesRequestIn(BaseModel):
     note: str = ""
 
 
+class SelectQuoteIn(BaseModel):
+    index: int
+
+
 class MemoryIn(BaseModel):
     key: str
     value: str
@@ -379,6 +383,16 @@ def request_changes(session_id: str, payload: ChangesRequestIn) -> dict[str, Any
     return db.request_changes(session_id, payload.note)  # type: ignore[return-value]
 
 
+@app.post("/api/sessions/{session_id}/quote-options/select")
+def select_quote_option(session_id: str, payload: SelectQuoteIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    updated = db.select_quote_option(session_id, payload.index)
+    if not updated:
+        raise HTTPException(status_code=400, detail="Invalid quote option index.")
+    return updated
+
+
 @app.post("/api/sessions/{session_id}/export")
 def export_session(session_id: str) -> dict[str, str]:
     session = db.get_session(session_id)
@@ -425,6 +439,24 @@ def export_session(session_id: str) -> dict[str, str]:
         )
         if session.get("changes_note"):
             lines.extend(["", f"Nota: {session.get('changes_note')}"])
+        lines.append("")
+    if session.get("selected_quote"):
+        selected = session["selected_quote"]
+        lines.extend(
+            [
+                "## Opcion seleccionada",
+                "",
+                f"Opción: {selected.get('name', '—')}",
+                f"Inversión: {selected.get('investment', '—')}",
+                f"Plazo: {selected.get('timeline', '—')}",
+                "",
+                f"Alcance: {selected.get('scope', '—')}",
+            ]
+        )
+        steps = selected.get("next_steps") or []
+        if steps:
+            lines.extend(["", "Siguientes pasos:", ""])
+            lines.extend(f"- {step}" for step in steps)
         lines.append("")
     lines.append(f"_Exported by GuiaAgent on {session.get('updated_at')}_")
     return {

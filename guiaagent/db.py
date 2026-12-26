@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     draft_at TEXT,
     quote_options_at TEXT,
     followup_at TEXT,
+    selected_quote TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -176,6 +177,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN quote_options_at TEXT")
         if "followup_at" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN followup_at TEXT")
+        if "selected_quote" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN selected_quote TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -294,6 +297,9 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         if "quote_options_at" in row.keys()
         else None,
         "followup_at": row["followup_at"] if "followup_at" in row.keys() else None,
+        "selected_quote": _json_or_none(row["selected_quote"])
+        if "selected_quote" in row.keys()
+        else None,
     }
     session["activity"] = _build_activity(session)
     return session
@@ -429,6 +435,24 @@ def restore_draft_revision(
             "UPDATE sessions SET draft = ?, draft_at = ?, status = 'ready', "
             "updated_at = ? WHERE id = ?",
             (row["draft"], _now(), _now(), session_id),
+        )
+    return get_session(session_id)
+
+
+def select_quote_option(
+    session_id: str, option_index: int
+) -> dict[str, Any] | None:
+    session = get_session(session_id)
+    if not session:
+        return None
+    options = (session.get("quote_options") or {}).get("options") or []
+    if option_index < 0 or option_index >= len(options):
+        return None
+    selected = options[option_index]
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET selected_quote = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(selected, ensure_ascii=False), _now(), session_id),
         )
     return get_session(session_id)
 

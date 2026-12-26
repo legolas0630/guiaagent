@@ -132,6 +132,9 @@ const I18N = {
     quoteOptionsRecommended: "Recomendada",
     quoteOptionsCreated: "Opciones de precio creadas.",
     quoteOptionsError: "No se pudieron crear las opciones de precio.",
+    selectOption: "Seleccionar",
+    selectedOption: "Seleccionada",
+    optionSelected: "Opcion de precio seleccionada.",
     close: "Cerrar",
     settingsIntro:
       "Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.",
@@ -273,6 +276,9 @@ const I18N = {
     quoteOptionsRecommended: "Recommended",
     quoteOptionsCreated: "Price options created.",
     quoteOptionsError: "Could not create price options.",
+    selectOption: "Select",
+    selectedOption: "Selected",
+    optionSelected: "Price option selected.",
     close: "Close",
     settingsIntro:
       "Your key is stored in the system secure store. Demo mode does not need a key.",
@@ -1037,17 +1043,22 @@ function renderQuoteOptions(options) {
     els.quoteOptionsList.innerHTML = `<p class="muted">${escapeHtml(t("quoteOptionsEmpty"))}</p>`;
     return;
   }
+  const selectedName = state.session?.selected_quote?.name;
   els.quoteOptionsList.innerHTML = options.options
-    .map((option) => {
+    .map((option, index) => {
       const recommended = option.name === options.recommendation;
+      const selected = option.name === selectedName;
       const steps = Array.isArray(option.next_steps) ? option.next_steps : [];
       return `
-        <article class="quote-card ${recommended ? "recommended" : ""}">
+        <article class="quote-card ${recommended ? "recommended" : ""} ${selected ? "selected" : ""}">
           <h3>${escapeHtml(option.name)}${recommended ? ` <span class="mini-badge">${escapeHtml(t("quoteOptionsRecommended"))}</span>` : ""}</h3>
           <p>${escapeHtml(option.scope || "")}</p>
           <p class="quote-price">${escapeHtml(option.investment || "—")}</p>
           <p>${escapeHtml(option.timeline || "—")}</p>
           ${steps.length ? `<ul>${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ul>` : ""}
+          <button class="ghost select-option" type="button" data-option-index="${index}" ${selected ? "disabled" : ""}>
+            ${escapeHtml(selected ? t("selectedOption") : t("selectOption"))}
+          </button>
         </article>`;
     })
     .join("");
@@ -1077,6 +1088,21 @@ function renderActivity(activity) {
       return `<li><strong>${escapeHtml(activityLabel(item.type))}</strong><span>${escapeHtml(date)}</span>${note}</li>`;
     })
     .join("");
+}
+
+async function selectQuoteOption(index) {
+  if (!state.session) return;
+  try {
+    const updated = await api(`/api/sessions/${state.session.id}/quote-options/select`, {
+      method: "POST",
+      body: { index },
+    });
+    state.session = updated;
+    renderQuoteOptions(updated.quote_options);
+    els.quoteOptionsMessage.textContent = t("optionSelected");
+  } catch (error) {
+    els.quoteOptionsMessage.textContent = error.message;
+  }
 }
 
 async function createQuoteOptionsDraft() {
@@ -1204,6 +1230,12 @@ function bindEvents() {
   els.saveFollowup.addEventListener("click", saveFollowupDraft);
   els.copyFollowup.addEventListener("click", copyFollowupDraft);
   els.createQuoteOptions.addEventListener("click", createQuoteOptionsDraft);
+  els.quoteOptionsList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-option-index]");
+    if (button && !button.disabled) {
+      selectQuoteOption(Number(button.dataset.optionIndex));
+    }
+  });
   els.draft.addEventListener("input", () => {
     state.dirty = true;
     els.draftNote.textContent = t("draftLoaded");

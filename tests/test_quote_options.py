@@ -67,3 +67,32 @@ def test_quote_options_english_locale(client):
 
 def test_quote_options_missing_session_is_404(client):
     assert client.post("/api/sessions/missing/quote-options", json={}).status_code == 404
+
+
+def test_select_quote_option_and_export(client):
+    session = _make_session(client)
+    created = client.post(f"/api/sessions/{session['id']}/quote-options", json={})
+    assert created.status_code == 200
+    response = client.post(
+        f"/api/sessions/{session['id']}/quote-options/select",
+        json={"index": 1},
+    )
+    assert response.status_code == 200
+    selected = response.json()["selected_quote"]
+    assert selected["name"] == "Estándar"
+
+    exported = client.post(f"/api/sessions/{session['id']}/export")
+    assert exported.status_code == 200
+    content = exported.json()["content"]
+    assert "## Opcion seleccionada" in content
+    assert "Estándar" in content
+
+
+def test_select_invalid_quote_option_is_400(client):
+    session = _make_session(client)
+    client.post(f"/api/sessions/{session['id']}/quote-options", json={})
+    response = client.post(
+        f"/api/sessions/{session['id']}/quote-options/select",
+        json={"index": 99},
+    )
+    assert response.status_code == 400

@@ -21,6 +21,7 @@ tree on `main`, not a plan.
 | Draft revision history: previous drafts are saved and restorable | Working |
 | Approval metadata: note + timestamp, and approval section in Markdown exports | Working |
 | Quote options: three tiers with scope, investment, timeline, and next steps | Working |
+| Quote option selection: choose a tier, highlight it, and include it in exports | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
 | Agent/MCP UI hidden in Lite mode; API rejects management | Working |
@@ -32,7 +33,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **102 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **105 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

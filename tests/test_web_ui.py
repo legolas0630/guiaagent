@@ -194,6 +194,14 @@ def test_agent_run_history_has_audit_detail():
     assert "runHistory" in read("agents.html")
 
 
+def test_quote_option_selection_is_wired():
+    js = read("app.js")
+    assert "selectQuoteOption" in js
+    assert "/quote-options/select" in js
+    assert "data-option-index" in js
+    assert "selected_quote" in js
+
+
 def test_approval_audit_is_wired():
     for page in ("index.html", "lite.html"):
         html = read(page)
