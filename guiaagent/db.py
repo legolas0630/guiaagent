@@ -148,6 +148,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN followup TEXT")
         if "quote_options" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN quote_options TEXT")
+        if "approved_at" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN approved_at TEXT")
+        if "approval_note" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN approval_note TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -193,6 +197,10 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "followup": _json_or_none(row["followup"]) if "followup" in row.keys() else None,
         "quote_options": _json_or_none(row["quote_options"])
         if "quote_options" in row.keys()
+        else None,
+        "approved_at": row["approved_at"] if "approved_at" in row.keys() else None,
+        "approval_note": row["approval_note"]
+        if "approval_note" in row.keys()
         else None,
     }
 
@@ -250,11 +258,14 @@ def save_draft(session_id: str, draft: dict[str, Any]) -> None:
         )
 
 
-def approve_draft(session_id: str) -> dict[str, Any] | None:
+def approve_draft(
+    session_id: str, note: str = ""
+) -> dict[str, Any] | None:
     with get_conn() as conn:
         conn.execute(
-            "UPDATE sessions SET status = 'approved', updated_at = ? WHERE id = ?",
-            (_now(), session_id),
+            "UPDATE sessions SET status = 'approved', approved_at = ?, "
+            "approval_note = ?, updated_at = ? WHERE id = ?",
+            (_now(), note.strip(), _now(), session_id),
         )
     return get_session(session_id)
 

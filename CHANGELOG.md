@@ -34,6 +34,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Quote options: generate three tiers (essential/standard/premium) with scope,
   scaled investment, timeline, and next steps, stored on the session; the UI
   shows a comparison with the recommended tier highlighted.
+- Approval metadata: approving an optional note records `approved_at` and
+  `approval_note`; exports include an `## Aprobación` section with the date and
+  note. The workflow UI shows the approval timestamp and note.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

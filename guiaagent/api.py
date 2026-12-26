@@ -116,6 +116,7 @@ class DraftIn(BaseModel):
 
 class ApproveIn(BaseModel):
     draft: dict[str, Any] | None = None
+    note: str = ""
 
 
 class MemoryIn(BaseModel):
@@ -345,7 +346,7 @@ def approve(session_id: str, payload: ApproveIn) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Session not found.")
     if payload.draft:
         db.save_draft(session_id, payload.draft)
-    return db.approve_draft(session_id)  # type: ignore[return-value]
+    return db.approve_draft(session_id, payload.note)  # type: ignore[return-value]
 
 
 @app.post("/api/sessions/{session_id}/export")
@@ -373,6 +374,17 @@ def export_session(session_id: str) -> dict[str, str]:
     ]
     lines.extend(f"- {step}" for step in draft.get("next_steps", []))
     lines.append("")
+    if session.get("status") == "approved":
+        lines.extend(
+            [
+                "## Aprobación",
+                "",
+                f"Fecha: {session.get('approved_at') or '—'}",
+            ]
+        )
+        if session.get("approval_note"):
+            lines.extend(["", f"Nota: {session.get('approval_note')}"])
+        lines.append("")
     lines.append(f"_Exported by GuiaAgent on {session.get('updated_at')}_")
     return {
         "filename": f"guiaagent-{session_id[:8]}.md",

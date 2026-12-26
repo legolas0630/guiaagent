@@ -84,7 +84,8 @@ future work.
    invented.
 3. **Draft** — produce a short, professional proposal email with next steps.
 4. **Review** — edit the draft in place. Saving updates the session; approving
-   marks it approved and exports a Markdown file.
+   records an optional note and timestamp, and exporting a Markdown file
+   includes an approval section.
 5. **Remember** — sessions and memories are stored locally. The v1 app keeps a
    simple memory table for future workflow extensions.
 6. **Follow up** — from a reviewed session, create a follow-up email with an

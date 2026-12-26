@@ -552,6 +552,17 @@ select:focus {
   flex: 0 1 auto;
 }
 
+.approval-meta {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.approval-meta strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
 button.primary,
 button.ghost {
   border-radius: 999px;

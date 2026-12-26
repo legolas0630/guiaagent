@@ -159,3 +159,14 @@ def test_quote_options_workflow_is_wired():
     assert "createQuoteOptionsDraft" in js
     assert "renderQuoteOptions" in js
     assert "/quote-options" in js
+
+
+def test_approval_audit_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="approveNote"' in html, page
+        assert 'id="approvalMeta"' in html, page
+    js = read("app.js")
+    assert "approvalMeta" in js
+    assert "note: els.approveNote" in js
+    assert "approval_note" in js

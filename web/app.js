@@ -54,6 +54,8 @@ const els = {
   missingList: $("#missingList"),
   draft: $("#draft"),
   draftNote: $("#draftNote"),
+  approveNote: $("#approveNote"),
+  approvalMeta: $("#approvalMeta"),
   copyBtn: $("#copyBtn"),
   saveBtn: $("#saveBtn"),
   approveBtn: $("#approveBtn"),
@@ -136,6 +138,10 @@ const I18N = {
     inputRequired: "Escribe o pega una petición primero.",
     saved: "Cambios guardados.",
     approved: "Borrador aprobado y listo para exportar.",
+    approveNote: "Nota de aprobación (opcional)",
+    approveNotePlaceholder: "Ej.: revisado con el cliente",
+    approvedAt: "Aprobado el",
+    approvalNote: "Nota:",
     copied: "Borrador copiado.",
     settingsSaved: "Ajustes guardados.",
     draftLoaded: "Borrador cargado. Edítalo y guarda cuando quieras.",
@@ -253,6 +259,10 @@ const I18N = {
     inputRequired: "Add or paste a request first.",
     saved: "Changes saved.",
     approved: "Draft approved and ready to export.",
+    approveNote: "Approval note (optional)",
+    approveNotePlaceholder: "e.g. reviewed with client",
+    approvedAt: "Approved at",
+    approvalNote: "Note:",
     copied: "Draft copied.",
     settingsSaved: "Settings saved.",
     draftLoaded: "Draft loaded. Edit it and save whenever you like.",
@@ -718,6 +728,23 @@ function renderSession(session) {
   els.draft.value = session.draft?.body || "";
   els.draftNote.textContent =
     session.status === "approved" ? t("approved") : t("draftLoaded");
+
+  if (els.approvalMeta) {
+    if (session.status === "approved") {
+      const locale = session.locale === "en" ? "en-US" : "es-MX";
+      const date = session.approved_at
+        ? new Date(session.approved_at).toLocaleString(locale)
+        : "";
+      const note = session.approval_note
+        ? ` · ${escapeHtml(t("approvalNote"))} ${escapeHtml(session.approval_note)}`
+        : "";
+      els.approvalMeta.innerHTML = `<strong>${escapeHtml(t("approvedAt"))}</strong> ${escapeHtml(date)}${note}`;
+      els.approvalMeta.hidden = false;
+    } else {
+      els.approvalMeta.innerHTML = "";
+      els.approvalMeta.hidden = true;
+    }
+  }
 }
 
 async function loadHistory() {
@@ -812,7 +839,7 @@ async function approveDraft() {
     const draft = { ...state.session.draft, body: els.draft.value };
     const updated = await api(`/api/sessions/${state.session.id}/approve`, {
       method: "POST",
-      body: { draft },
+      body: { draft, note: els.approveNote.value.trim() },
     });
     renderSession(updated);
   } catch (error) {

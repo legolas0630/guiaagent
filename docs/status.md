@@ -16,6 +16,7 @@ tree on `main`, not a plan.
 | Templates and local memory | Working, including custom saved templates, memory versions/correction, and used-memory tracing |
 | Per-agent run history | Working |
 | Follow-up drafts from a session, with notes and save/copy | Working |
+| Approval metadata: note + timestamp, and approval section in Markdown exports | Working |
 | Quote options: three tiers with scope, investment, timeline, and next steps | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
