@@ -133,6 +133,10 @@ class ApplyQuoteIn(BaseModel):
     index: int
 
 
+class SessionBackupIn(BaseModel):
+    payload: dict[str, Any]
+
+
 class MemoryIn(BaseModel):
     key: str
     value: str
@@ -425,6 +429,18 @@ def select_quote_option(session_id: str, payload: SelectQuoteIn) -> dict[str, An
     if not updated:
         raise HTTPException(status_code=400, detail="Invalid quote option index.")
     return updated
+
+
+@app.post("/api/sessions/import")
+def import_session(payload: SessionBackupIn) -> dict[str, Any]:
+    try:
+        session = db.import_session_backup(payload.payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "session": session,
+        "revision_count": len(db.list_draft_revisions(session["id"])),
+    }
 
 
 @app.post("/api/sessions/{session_id}/quote-options/apply")

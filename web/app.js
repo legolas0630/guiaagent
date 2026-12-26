@@ -12,6 +12,9 @@ const els = {
   runBtn: $("#runBtn"),
   formError: $("#formError"),
   history: $("#history"),
+  importBackupBtn: $("#importBackupBtn"),
+  importBackupFile: $("#importBackupFile"),
+  importMessage: $("#importMessage"),
   memoryList: $("#memoryList"),
   memoryForm: $("#memoryForm"),
   memoryKey: $("#memoryKey"),
@@ -106,6 +109,9 @@ const I18N = {
     creating: "Creando…",
     history: "Historial",
     noHistory: "Todavía no hay sesiones.",
+    importBackup: "Importar JSON",
+    importBackupSuccess: "Respaldo importado.",
+    importBackupError: "No se pudo importar el respaldo.",
     emptyTitle: "Empieza con una petición real",
     emptyText:
       "Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador para que lo revises.",
@@ -256,6 +262,9 @@ const I18N = {
     creating: "Creating…",
     history: "History",
     noHistory: "No sessions yet.",
+    importBackup: "Import JSON",
+    importBackupSuccess: "Backup imported.",
+    importBackupError: "Could not import the backup.",
     emptyTitle: "Start with a real request",
     emptyText:
       "Paste a brief, an email, or a message. Guia extracts the scope and prepares a draft for you to review.",
@@ -1327,9 +1336,28 @@ function bindEvents() {
     els.draftNote.textContent = t("draftLoaded");
   });
   els.history.addEventListener("click", (event) => {
-    const button = event.target.closest(".history-item");
-    if (button) loadSession(button.dataset.id);
-  });
+      const button = event.target.closest("[data-id]");
+      if (button) loadSession(button.dataset.id);
+    });
+    els.importBackupBtn.addEventListener("click", () => els.importBackupFile.click());
+    els.importBackupFile.addEventListener("change", async () => {
+      const file = els.importBackupFile.files?.[0];
+      if (!file) return;
+      try {
+        const payload = JSON.parse(await file.text());
+        const data = await api("/api/sessions/import", {
+          method: "POST",
+          body: { payload },
+        });
+        els.importMessage.textContent = t("importBackupSuccess");
+        await loadHistory();
+        await loadSession(data.session.id);
+      } catch (error) {
+        els.importMessage.textContent = error.message || t("importBackupError");
+      } finally {
+        els.importBackupFile.value = "";
+      }
+    });
   if (els.memoryForm) els.memoryForm.addEventListener("submit", saveMemory);
   if (els.memoryList) {
     els.memoryList.addEventListener("click", (event) => {

@@ -66,6 +66,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.
+- JSON backup import: `POST /api/sessions/import` restores the session, draft,
+  selected quote, and revisions as a new session; the history panel adds an
+  Import JSON file picker.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

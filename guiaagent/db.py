@@ -219,6 +219,101 @@ def _json_or_none(value: str | None) -> Any:
         return None
 
 
+def _coerce_mapping(value: Any) -> dict[str, Any] | None:
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _json_mapping(value: Any) -> str | None:
+    mapping = _coerce_mapping(value)
+    return json.dumps(mapping, ensure_ascii=False) if mapping is not None else None
+
+
+def import_session_backup(payload: dict[str, Any]) -> dict[str, Any]:
+    session = _coerce_mapping(payload.get("session"))
+    if not session:
+        raise ValueError("Backup is missing a session.")
+    draft = _coerce_mapping(session.get("draft"))
+    if draft is None:
+        raise ValueError("Backup session has no draft.")
+    input_text = str(session.get("input_text") or "")
+    revisions_payload = payload.get("draft_revisions") or []
+    if not isinstance(revisions_payload, list):
+        raise ValueError("Backup draft_revisions must be a list.")
+    revisions = []
+    for item in revisions_payload:
+        revision = _coerce_mapping(item)
+        if not revision or _coerce_mapping(revision.get("draft")) is None:
+            raise ValueError("Backup contains an invalid draft revision.")
+        revisions.append(revision)
+
+    session_id = uuid.uuid4().hex
+    now = _now()
+    created_at = session.get("created_at") or now
+    updated_at = session.get("updated_at") or created_at
+    title = str(session.get("title") or "").strip() or (
+        input_text.splitlines()[0][:80].strip() or "Restored work"
+    )
+    locale = session.get("locale") or "es"
+    status = session.get("status") or "ready"
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO sessions (
+                id, title, input_text, locale, status, agent_id, extraction, draft,
+                extraction_at, draft_at, quote_options_at, followup_at, selected_quote,
+                approved_at, approval_note, changes_note, changes_requested_at,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                session_id,
+                title,
+                input_text,
+                locale,
+                status,
+                session.get("agent_id"),
+                _json_mapping(session.get("extraction")),
+                json.dumps(draft, ensure_ascii=False),
+                session.get("extraction_at"),
+                session.get("draft_at"),
+                session.get("quote_options_at"),
+                session.get("followup_at"),
+                _json_mapping(session.get("selected_quote")),
+                session.get("approved_at"),
+                session.get("approval_note"),
+                session.get("changes_note"),
+                session.get("changes_requested_at"),
+                created_at,
+                updated_at,
+            ),
+        )
+        conn.execute(
+            "INSERT INTO messages (session_id, role, content, kind, created_at) "
+            "VALUES (?, 'user', ?, 'user', ?)",
+            (session_id, input_text, created_at),
+        )
+        for revision in revisions:
+            conn.execute(
+                "INSERT INTO draft_revisions (id, session_id, draft, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (
+                    uuid.uuid4().hex,
+                    session_id,
+                    json.dumps(revision["draft"], ensure_ascii=False),
+                    revision.get("created_at") or now,
+                ),
+            )
+    return get_session(session_id)  # type: ignore[return-value]
+
+
 def _build_activity(session: dict[str, Any]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = [
         {"type": "created", "at": session.get("created_at"), "note": None}

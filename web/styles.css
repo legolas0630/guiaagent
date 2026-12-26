@@ -912,6 +912,15 @@ button:disabled {
   min-width: 0;
 }
 
+.history-import {
+  margin: 8px 0 2px;
+}
+
+.history-import button {
+  font-size: 11px;
+  padding: 6px 10px;
+}
+
 .history {
   display: grid;
   gap: 8px;
