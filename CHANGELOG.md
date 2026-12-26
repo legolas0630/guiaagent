@@ -69,6 +69,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - JSON backup import: `POST /api/sessions/import` restores the session, draft,
   selected quote, and revisions as a new session; the history panel adds an
   Import JSON file picker.
+- JSON backup replace: `replace: true` deletes the existing session with the
+  backup ID and re-imports it; the UI exposes a “Replace existing session”
+  checkbox and reports whether the import replaced a session.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

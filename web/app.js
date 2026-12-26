@@ -14,6 +14,7 @@ const els = {
   history: $("#history"),
   importBackupBtn: $("#importBackupBtn"),
   importBackupFile: $("#importBackupFile"),
+  importReplace: $("#importReplace"),
   importMessage: $("#importMessage"),
   memoryList: $("#memoryList"),
   memoryForm: $("#memoryForm"),
@@ -111,7 +112,9 @@ const I18N = {
     noHistory: "Todavía no hay sesiones.",
     importBackup: "Importar JSON",
     importBackupSuccess: "Respaldo importado.",
+    importBackupReplaced: "Respaldo reemplazado.",
     importBackupError: "No se pudo importar el respaldo.",
+    replaceExisting: "Reemplazar sesión existente",
     emptyTitle: "Empieza con una petición real",
     emptyText:
       "Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador para que lo revises.",
@@ -264,7 +267,9 @@ const I18N = {
     noHistory: "No sessions yet.",
     importBackup: "Import JSON",
     importBackupSuccess: "Backup imported.",
+    importBackupReplaced: "Backup replaced.",
     importBackupError: "Could not import the backup.",
+    replaceExisting: "Replace existing session",
     emptyTitle: "Start with a real request",
     emptyText:
       "Paste a brief, an email, or a message. Guia extracts the scope and prepares a draft for you to review.",
@@ -1346,10 +1351,12 @@ function bindEvents() {
       try {
         const payload = JSON.parse(await file.text());
         const data = await api("/api/sessions/import", {
-          method: "POST",
-          body: { payload },
-        });
-        els.importMessage.textContent = t("importBackupSuccess");
+                method: "POST",
+                body: { payload, replace: els.importReplace.checked },
+              });
+              els.importMessage.textContent = data.replaced
+                ? t("importBackupReplaced")
+                : t("importBackupSuccess");
         await loadHistory();
         await loadSession(data.session.id);
       } catch (error) {

@@ -88,7 +88,8 @@ future work.
    note and timestamp and returns the draft for another round. Exporting a
    Markdown file includes the approval or changes section; a separate JSON
    export includes the session, revisions, and activity, and Import JSON can
-   restore that backup as a new session. The session timeline
+   restore that backup as a new session or, with the replace checkbox, replace
+   the existing session with the same ID. The session timeline
    records the intake, extraction, draft, price options, follow-up, changes,
    and approval events with timestamps. Previous drafts are kept as revisions
    and can be restored. You can compare any revision with the current draft

@@ -27,6 +27,7 @@ tree on `main`, not a plan.
 | Apply selected quote to draft: inserts/replaces a marked Selected quote section | Working |
 | JSON session export: session plus revisions/activity/downloadable file | Working |
 | JSON backup import: restore a session and revisions as a new session | Working |
+| JSON backup replace: optional replace-existing import by original session ID | Working |
 | Per-file write approval: agent writes are staged with a diff; approve/reject each file | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
@@ -39,7 +40,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **119 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **120 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

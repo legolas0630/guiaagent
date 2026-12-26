@@ -50,3 +50,21 @@ def test_import_backup_creates_new_session(client):
 def test_import_invalid_backup_is_400(client):
     response = client.post("/api/sessions/import", json={"payload": {}})
     assert response.status_code == 400
+
+
+def test_import_replace_existing_session(client):
+    session = _make_session(client)
+    client.post(f"/api/sessions/{session['id']}/draft", json=_draft("v2"))
+    backup = client.get(f"/api/sessions/{session['id']}/export.json").json()
+
+    client.post(f"/api/sessions/{session['id']}/draft", json=_draft("changed after backup"))
+    response = client.post(
+        "/api/sessions/import",
+        json={"payload": backup, "replace": True},
+    )
+    assert response.status_code == 200
+    imported = response.json()
+    assert imported["session"]["id"] == session["id"]
+    assert imported["replaced"] is True
+    assert imported["session"]["draft"]["body"] == backup["session"]["draft"]["body"]
+    assert imported["revision_count"] == len(backup["draft_revisions"])

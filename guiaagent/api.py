@@ -135,6 +135,7 @@ class ApplyQuoteIn(BaseModel):
 
 class SessionBackupIn(BaseModel):
     payload: dict[str, Any]
+    replace: bool = False
 
 
 class MemoryIn(BaseModel):
@@ -433,13 +434,16 @@ def select_quote_option(session_id: str, payload: SelectQuoteIn) -> dict[str, An
 
 @app.post("/api/sessions/import")
 def import_session(payload: SessionBackupIn) -> dict[str, Any]:
+    original_id = (payload.payload.get("session") or {}).get("id")
+    existed = bool(payload.replace and original_id and db.get_session(original_id))
     try:
-        session = db.import_session_backup(payload.payload)
+        session = db.import_session_backup(payload.payload, replace=payload.replace)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {
         "session": session,
         "revision_count": len(db.list_draft_revisions(session["id"])),
+        "replaced": existed,
     }
 
 

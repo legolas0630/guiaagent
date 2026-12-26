@@ -912,6 +912,14 @@ button:disabled {
   min-width: 0;
 }
 
+.import-replace {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0 6px;
+  font-size: 11px;
+}
+
 .history-import {
   margin: 8px 0 2px;
 }

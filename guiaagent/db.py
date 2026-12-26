@@ -219,6 +219,12 @@ def _json_or_none(value: str | None) -> Any:
         return None
 
 
+def delete_session(session_id: str) -> bool:
+    with get_conn() as conn:
+        cursor = conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+    return cursor.rowcount > 0
+
+
 def _coerce_mapping(value: Any) -> dict[str, Any] | None:
     if isinstance(value, dict):
         return value
@@ -236,7 +242,9 @@ def _json_mapping(value: Any) -> str | None:
     return json.dumps(mapping, ensure_ascii=False) if mapping is not None else None
 
 
-def import_session_backup(payload: dict[str, Any]) -> dict[str, Any]:
+def import_session_backup(
+    payload: dict[str, Any], replace: bool = False
+) -> dict[str, Any]:
     session = _coerce_mapping(payload.get("session"))
     if not session:
         raise ValueError("Backup is missing a session.")
@@ -254,7 +262,13 @@ def import_session_backup(payload: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("Backup contains an invalid draft revision.")
         revisions.append(revision)
 
-    session_id = uuid.uuid4().hex
+    original_id = str(session.get("id") or "")
+    if replace and original_id:
+        if get_session(original_id):
+            delete_session(original_id)
+        session_id = original_id
+    else:
+        session_id = uuid.uuid4().hex
     now = _now()
     created_at = session.get("created_at") or now
     updated_at = session.get("updated_at") or created_at
