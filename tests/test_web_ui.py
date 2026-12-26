@@ -178,12 +178,17 @@ def test_import_backup_is_wired():
         assert 'id="importBackupFile"' in html, page
         assert 'id="importMessage"' in html, page
         assert 'id="importReplace"' in html, page
+        assert 'id="exportAllBtn"' in html, page
     js = read("app.js")
     assert "importBackup" in js
     assert "/api/sessions/import" in js
     assert "importBackupSuccess" in js
     assert "importReplace" in js
     assert "replace: els.importReplace.checked" in js
+    assert "exportAll" in js
+    assert "/api/export" in js
+    assert "import-bundle" in js
+    assert "sessionsImported" in js
 
 
 def test_draft_revisions_are_wired():

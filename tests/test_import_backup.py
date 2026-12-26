@@ -68,3 +68,27 @@ def test_import_replace_existing_session(client):
     assert imported["replaced"] is True
     assert imported["session"]["draft"]["body"] == backup["session"]["draft"]["body"]
     assert imported["revision_count"] == len(backup["draft_revisions"])
+
+
+def test_export_all_and_import_bundle(client):
+    first = _make_session(client)
+    second = _make_session(client)
+    client.post(f"/api/sessions/{first['id']}/draft", json=_draft("first"))
+    client.post(f"/api/sessions/{second['id']}/draft", json=_draft("second"))
+
+    bundle = client.get("/api/export").json()
+    assert len(bundle["sessions"]) == 2
+
+    response = client.post("/api/sessions/import-bundle", json={"payload": bundle})
+    assert response.status_code == 200
+    imported = response.json()
+    assert imported["imported"] == 2
+    assert len(imported["session_ids"]) == 2
+
+    restored = client.get(f"/api/sessions/{imported['session_ids'][0]}").json()
+    assert restored["draft"]["body"] in {"first", "second"}
+
+
+def test_import_bundle_invalid_is_400(client):
+    response = client.post("/api/sessions/import-bundle", json={"payload": {}})
+    assert response.status_code == 400

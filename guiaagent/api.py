@@ -138,6 +138,10 @@ class SessionBackupIn(BaseModel):
     replace: bool = False
 
 
+class BundleBackupIn(BaseModel):
+    payload: dict[str, Any]
+
+
 class MemoryIn(BaseModel):
     key: str
     value: str
@@ -430,6 +434,44 @@ def select_quote_option(session_id: str, payload: SelectQuoteIn) -> dict[str, An
     if not updated:
         raise HTTPException(status_code=400, detail="Invalid quote option index.")
     return updated
+
+
+@app.get("/api/export")
+def export_all_sessions() -> dict[str, Any]:
+    sessions = db.list_sessions(limit=200)
+    items = []
+    for summary in sessions:
+        session = db.get_session(summary["id"])
+        if not session:
+            continue
+        items.append(
+            {
+                "session": session,
+                "draft_revisions": db.list_draft_revisions(session["id"]),
+            }
+        )
+    return {
+        "schema_version": 1,
+        "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "sessions": items,
+    }
+
+
+@app.post("/api/sessions/import-bundle")
+def import_bundle(payload: BundleBackupIn) -> dict[str, Any]:
+    items = payload.payload.get("sessions")
+    if not isinstance(items, list) or not items:
+        raise HTTPException(status_code=400, detail="Backup has no sessions.")
+    imported_ids = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("session"), dict):
+            raise HTTPException(status_code=400, detail="Invalid backup session.")
+        try:
+            session = db.import_session_backup(item, replace=False)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        imported_ids.append(session["id"])
+    return {"imported": len(imported_ids), "session_ids": imported_ids}
 
 
 @app.post("/api/sessions/import")

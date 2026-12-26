@@ -15,6 +15,7 @@ const els = {
   importBackupBtn: $("#importBackupBtn"),
   importBackupFile: $("#importBackupFile"),
   importReplace: $("#importReplace"),
+  exportAllBtn: $("#exportAllBtn"),
   importMessage: $("#importMessage"),
   memoryList: $("#memoryList"),
   memoryForm: $("#memoryForm"),
@@ -115,6 +116,9 @@ const I18N = {
     importBackupReplaced: "Respaldo reemplazado.",
     importBackupError: "No se pudo importar el respaldo.",
     replaceExisting: "Reemplazar sesión existente",
+    exportAll: "Exportar todo",
+    exportAllSuccess: "Respaldo completo exportado.",
+    sessionsImported: "sesiones importadas",
     emptyTitle: "Empieza con una petición real",
     emptyText:
       "Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador para que lo revises.",
@@ -270,6 +274,9 @@ const I18N = {
     importBackupReplaced: "Backup replaced.",
     importBackupError: "Could not import the backup.",
     replaceExisting: "Replace existing session",
+    exportAll: "Export all",
+    exportAllSuccess: "Full backup exported.",
+    sessionsImported: "sessions imported",
     emptyTitle: "Start with a real request",
     emptyText:
       "Paste a brief, an email, or a message. Guia extracts the scope and prepares a draft for you to review.",
@@ -1049,6 +1056,56 @@ async function exportJson() {
   }
 }
 
+async function exportAll() {
+  try {
+    const response = await fetch("/api/export");
+    if (!response.ok) throw new Error("Request failed.");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `guiaagent-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    els.importMessage.textContent = t("exportAllSuccess");
+  } catch (error) {
+    els.importMessage.textContent = error.message;
+  }
+}
+
+async function importBackupFile(file) {
+  try {
+    const payload = JSON.parse(await file.text());
+    const isBundle = Array.isArray(payload.sessions);
+    const data = isBundle
+      ? await api("/api/sessions/import-bundle", {
+          method: "POST",
+          body: { payload },
+        })
+      : await api("/api/sessions/import", {
+          method: "POST",
+          body: { payload, replace: els.importReplace.checked },
+        });
+    if (isBundle) {
+      els.importMessage.textContent = `${data.imported} ${t("sessionsImported")}`;
+      await loadHistory();
+      if (data.session_ids?.length) await loadSession(data.session_ids[0]);
+    } else {
+      els.importMessage.textContent = data.replaced
+        ? t("importBackupReplaced")
+        : t("importBackupSuccess");
+      await loadHistory();
+      await loadSession(data.session.id);
+    }
+  } catch (error) {
+    els.importMessage.textContent = error.message || t("importBackupError");
+  } finally {
+    els.importBackupFile.value = "";
+  }
+}
+
 async function copyDraft() {
   try {
     await navigator.clipboard.writeText(els.draft.value);
@@ -1345,26 +1402,11 @@ function bindEvents() {
       if (button) loadSession(button.dataset.id);
     });
     els.importBackupBtn.addEventListener("click", () => els.importBackupFile.click());
-    els.importBackupFile.addEventListener("change", async () => {
-      const file = els.importBackupFile.files?.[0];
-      if (!file) return;
-      try {
-        const payload = JSON.parse(await file.text());
-        const data = await api("/api/sessions/import", {
-                method: "POST",
-                body: { payload, replace: els.importReplace.checked },
-              });
-              els.importMessage.textContent = data.replaced
-                ? t("importBackupReplaced")
-                : t("importBackupSuccess");
-        await loadHistory();
-        await loadSession(data.session.id);
-      } catch (error) {
-        els.importMessage.textContent = error.message || t("importBackupError");
-      } finally {
-        els.importBackupFile.value = "";
-      }
-    });
+      els.importBackupFile.addEventListener("change", () => {
+        const file = els.importBackupFile.files?.[0];
+        if (file) importBackupFile(file);
+      });
+      els.exportAllBtn.addEventListener("click", exportAll);
   if (els.memoryForm) els.memoryForm.addEventListener("submit", saveMemory);
   if (els.memoryList) {
     els.memoryList.addEventListener("click", (event) => {
