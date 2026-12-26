@@ -29,7 +29,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **89 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **94 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
