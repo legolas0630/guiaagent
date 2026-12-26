@@ -161,6 +161,17 @@ def test_quote_options_workflow_is_wired():
     assert "/quote-options" in js
 
 
+def test_activity_timeline_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="activityPanel"' in html, page
+        assert 'id="activityList"' in html, page
+    js = read("app.js")
+    assert "renderActivity" in js
+    assert "activityLabel" in js
+    assert "activityList" in js
+
+
 def test_approval_audit_is_wired():
     for page in ("index.html", "lite.html"):
         html = read(page)

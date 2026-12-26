@@ -59,6 +59,7 @@ const els = {
   changesBtn: $("#changesBtn"),
   changesNote: $("#changesNote"),
   changesMeta: $("#changesMeta"),
+  activityList: $("#activityList"),
   copyBtn: $("#copyBtn"),
   saveBtn: $("#saveBtn"),
   approveBtn: $("#approveBtn"),
@@ -150,6 +151,15 @@ const I18N = {
     changesNotePlaceholder: "Ej.: faltan dos casos de uso",
     changesRequested: "Cambios solicitados. Edita el borrador y aprueba o guarda.",
     changesAt: "Cambios solicitados el",
+    activityTitle: "Actividad de la sesión",
+    activityEmpty: "Todavía no hay actividad registrada.",
+    activityCreated: "Solicitud",
+    activityExtraction: "Extracción",
+    activityDraft: "Borrador",
+    activityQuoteOptions: "Opciones de precio",
+    activityFollowup: "Seguimiento",
+    activityChangesRequested: "Cambios solicitados",
+    activityApproved: "Aprobación",
     copied: "Borrador copiado.",
     settingsSaved: "Ajustes guardados.",
     draftLoaded: "Borrador cargado. Edítalo y guarda cuando quieras.",
@@ -277,6 +287,15 @@ const I18N = {
     changesNotePlaceholder: "e.g. missing two use cases",
     changesRequested: "Changes requested. Edit the draft, then approve or save.",
     changesAt: "Changes requested at",
+    activityTitle: "Session activity",
+    activityEmpty: "No activity recorded yet.",
+    activityCreated: "Request",
+    activityExtraction: "Extraction",
+    activityDraft: "Draft",
+    activityQuoteOptions: "Price options",
+    activityFollowup: "Follow-up",
+    activityChangesRequested: "Changes requested",
+    activityApproved: "Approval",
     copied: "Draft copied.",
     settingsSaved: "Settings saved.",
     draftLoaded: "Draft loaded. Edit it and save whenever you like.",
@@ -744,6 +763,8 @@ function renderSession(session) {
     renderQuoteOptions(session.quote_options);
   }
 
+  if (els.activityList) renderActivity(session.activity);
+
   els.draft.value = session.draft?.body || "";
   els.draftNote.textContent =
     session.status === "approved"
@@ -974,6 +995,32 @@ function renderQuoteOptions(options) {
           <p>${escapeHtml(option.timeline || "—")}</p>
           ${steps.length ? `<ul>${steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ul>` : ""}
         </article>`;
+    })
+    .join("");
+}
+
+function activityLabel(type) {
+  const key = `activity${type
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join("")}`;
+  return t(key) || type;
+}
+
+function renderActivity(activity) {
+  if (!els.activityList) return;
+  if (!Array.isArray(activity) || !activity.length) {
+    els.activityList.innerHTML = `<li class="muted">${escapeHtml(t("activityEmpty"))}</li>`;
+    return;
+  }
+  const locale = state.session?.locale === "en" ? "en-US" : "es-MX";
+  els.activityList.innerHTML = activity
+    .map((item) => {
+      const date = item.at ? new Date(item.at).toLocaleString(locale) : "";
+      const note = item.note
+        ? ` · ${escapeHtml(t("approvalNote"))} ${escapeHtml(item.note)}`
+        : "";
+      return `<li><strong>${escapeHtml(activityLabel(item.type))}</strong><span>${escapeHtml(date)}</span>${note}</li>`;
     })
     .join("");
 }

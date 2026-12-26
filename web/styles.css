@@ -358,6 +358,46 @@ button {
   color: var(--muted);
 }
 
+.activity-panel {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(251, 246, 234, 0.55);
+}
+
+.activity-panel h3 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.activity-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-list li {
+  display: grid;
+  gap: 1px;
+  font-size: 12px;
+}
+
+.activity-list li span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.activity-list li em {
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+}
+
 .memory-history {
   display: grid;
   gap: 6px;

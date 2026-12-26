@@ -86,7 +86,9 @@ future work.
 4. **Review** — edit the draft in place. Saving updates the session; approving
    records an optional note and timestamp, and requesting changes records a
    note and timestamp and returns the draft for another round. Exporting a
-   Markdown file includes the approval or changes section.
+   Markdown file includes the approval or changes section. The session timeline
+   records the intake, extraction, draft, price options, follow-up, changes,
+   and approval events with timestamps.
 5. **Remember** — sessions and memories are stored locally. The v1 app keeps a
    simple memory table for future workflow extensions.
 6. **Follow up** — from a reviewed session, create a follow-up email with an

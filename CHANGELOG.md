@@ -40,6 +40,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Review loop: “Request changes” records a note and timestamp, sets
   `changes_requested`, and exports include an `## Cambios solicitados` section.
   The draft stays editable for another round.
+- Session activity timeline: the session API now returns a chronological
+  activity list with timestamps and notes, and the workflow/Lite UI renders it
+  under “Siguiente paso” / “Next steps”.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

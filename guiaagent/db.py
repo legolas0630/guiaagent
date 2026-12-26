@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     status TEXT NOT NULL DEFAULT 'running',
     extraction TEXT,
     draft TEXT,
+    extraction_at TEXT,
+    draft_at TEXT,
+    quote_options_at TEXT,
+    followup_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -156,6 +160,14 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN changes_note TEXT")
         if "changes_requested_at" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN changes_requested_at TEXT")
+        if "extraction_at" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN extraction_at TEXT")
+        if "draft_at" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN draft_at TEXT")
+        if "quote_options_at" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN quote_options_at TEXT")
+        if "followup_at" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN followup_at TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -183,8 +195,64 @@ def _json_or_none(value: str | None) -> Any:
         return None
 
 
+def _build_activity(session: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = [
+        {"type": "created", "at": session.get("created_at"), "note": None}
+    ]
+    if session.get("extraction"):
+        items.append(
+            {
+                "type": "extraction",
+                "at": session.get("extraction_at") or session.get("created_at"),
+                "note": None,
+            }
+        )
+    if session.get("draft"):
+        items.append(
+            {
+                "type": "draft",
+                "at": session.get("draft_at") or session.get("created_at"),
+                "note": None,
+            }
+        )
+    if session.get("quote_options"):
+        items.append(
+            {
+                "type": "quote_options",
+                "at": session.get("quote_options_at") or session.get("updated_at"),
+                "note": None,
+            }
+        )
+    if session.get("followup"):
+        items.append(
+            {
+                "type": "followup",
+                "at": session.get("followup_at") or session.get("updated_at"),
+                "note": None,
+            }
+        )
+    if session.get("changes_requested_at"):
+        items.append(
+            {
+                "type": "changes_requested",
+                "at": session.get("changes_requested_at"),
+                "note": session.get("changes_note"),
+            }
+        )
+    if session.get("approved_at"):
+        items.append(
+            {
+                "type": "approved",
+                "at": session.get("approved_at"),
+                "note": session.get("approval_note"),
+            }
+        )
+    items.sort(key=lambda item: item.get("at") or "", reverse=True)
+    return items
+
+
 def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
-    return {
+    session = {
         "id": row["id"],
         "title": row["title"],
         "input_text": row["input_text"],
@@ -212,7 +280,15 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "changes_requested_at": row["changes_requested_at"]
         if "changes_requested_at" in row.keys()
         else None,
+        "extraction_at": row["extraction_at"] if "extraction_at" in row.keys() else None,
+        "draft_at": row["draft_at"] if "draft_at" in row.keys() else None,
+        "quote_options_at": row["quote_options_at"]
+        if "quote_options_at" in row.keys()
+        else None,
+        "followup_at": row["followup_at"] if "followup_at" in row.keys() else None,
     }
+    session["activity"] = _build_activity(session)
+    return session
 
 
 def create_session(
@@ -255,16 +331,28 @@ def set_status(session_id: str, status: str) -> None:
 def save_extraction(session_id: str, extraction: dict[str, Any]) -> None:
     with get_conn() as conn:
         conn.execute(
-            "UPDATE sessions SET extraction = ?, updated_at = ? WHERE id = ?",
-            (json.dumps(extraction, ensure_ascii=False), _now(), session_id),
+            "UPDATE sessions SET extraction = ?, extraction_at = ?, updated_at = ? "
+            "WHERE id = ?",
+            (
+                json.dumps(extraction, ensure_ascii=False),
+                _now(),
+                _now(),
+                session_id,
+            ),
         )
 
 
 def save_draft(session_id: str, draft: dict[str, Any]) -> None:
     with get_conn() as conn:
         conn.execute(
-            "UPDATE sessions SET draft = ?, status = 'ready', updated_at = ? WHERE id = ?",
-            (json.dumps(draft, ensure_ascii=False), _now(), session_id),
+            "UPDATE sessions SET draft = ?, draft_at = ?, status = 'ready', "
+            "updated_at = ? WHERE id = ?",
+            (
+                json.dumps(draft, ensure_ascii=False),
+                _now(),
+                _now(),
+                session_id,
+            ),
         )
 
 
@@ -382,16 +470,18 @@ def set_session_memories(session_id: str, memories: list[dict[str, str]]) -> Non
 def save_followup(session_id: str, followup: dict[str, Any]) -> None:
     with get_conn() as conn:
         conn.execute(
-            "UPDATE sessions SET followup = ?, updated_at = ? WHERE id = ?",
-            (json.dumps(followup, ensure_ascii=False), _now(), session_id),
+            "UPDATE sessions SET followup = ?, followup_at = ?, updated_at = ? "
+            "WHERE id = ?",
+            (json.dumps(followup, ensure_ascii=False), _now(), _now(), session_id),
         )
 
 
 def save_quote_options(session_id: str, options: dict[str, Any]) -> None:
     with get_conn() as conn:
         conn.execute(
-            "UPDATE sessions SET quote_options = ?, updated_at = ? WHERE id = ?",
-            (json.dumps(options, ensure_ascii=False), _now(), session_id),
+            "UPDATE sessions SET quote_options = ?, quote_options_at = ?, "
+            "updated_at = ? WHERE id = ?",
+            (json.dumps(options, ensure_ascii=False), _now(), _now(), session_id),
         )
 
 

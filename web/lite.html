@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=16" />
+    <link rel="stylesheet" href="/styles.css?v=17" />
   </head>
   <body data-lite="true">
     <div class="backdrop" aria-hidden="true">
@@ -200,9 +200,13 @@
               <div class="step-body">
                 <h3 id="nextHeading" data-i18n="next">Siguiente paso</h3>
                 <ul id="nextSteps" class="next-steps" aria-labelledby="nextHeading"></ul>
-                <p class="muted" data-i18n="nothingSent">
-                                  Nada se envió automáticamente. Revisa y aprueba tú.
-                                </p>
+                                                <div id="activityPanel" class="activity-panel">
+                                                  <h3 data-i18n="activityTitle">Actividad de la sesión</h3>
+                                                  <ol id="activityList" class="activity-list"></ol>
+                                                </div>
+                                                <p class="muted" data-i18n="nothingSent">
+                                                  Nada se envió automáticamente. Revisa y aprueba tú.
+                                                </p>
                                 <div id="followupPanel" class="followup hidden">
                                   <label for="followupNote" data-i18n="followupNote">Nota de seguimiento</label>
                                   <input
@@ -301,6 +305,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=18"></script>
+    <script src="/app.js?v=19"></script>
   </body>
 </html>
