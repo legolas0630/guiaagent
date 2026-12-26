@@ -29,6 +29,14 @@ CREATE TABLE IF NOT EXISTS sessions (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS draft_revisions (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    draft TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL,
@@ -344,6 +352,15 @@ def save_extraction(session_id: str, extraction: dict[str, Any]) -> None:
 
 def save_draft(session_id: str, draft: dict[str, Any]) -> None:
     with get_conn() as conn:
+        existing = conn.execute(
+            "SELECT draft FROM sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        if existing and existing["draft"]:
+            conn.execute(
+                "INSERT INTO draft_revisions (id, session_id, draft, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (uuid.uuid4().hex, session_id, existing["draft"], _now()),
+            )
         conn.execute(
             "UPDATE sessions SET draft = ?, draft_at = ?, status = 'ready', "
             "updated_at = ? WHERE id = ?",
@@ -376,6 +393,42 @@ def request_changes(
             "UPDATE sessions SET status = 'changes_requested', changes_note = ?, "
             "changes_requested_at = ?, updated_at = ? WHERE id = ?",
             (note.strip(), _now(), _now(), session_id),
+        )
+    return get_session(session_id)
+
+
+def list_draft_revisions(session_id: str) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, session_id, draft, created_at FROM draft_revisions "
+            "WHERE session_id = ? ORDER BY created_at DESC LIMIT 50",
+            (session_id,),
+        ).fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        try:
+            item["draft"] = json.loads(item["draft"])
+        except json.JSONDecodeError:
+            item["draft"] = None
+        result.append(item)
+    return result
+
+
+def restore_draft_revision(
+    session_id: str, revision_id: str
+) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT draft FROM draft_revisions WHERE id = ? AND session_id = ?",
+            (revision_id, session_id),
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute(
+            "UPDATE sessions SET draft = ?, draft_at = ?, status = 'ready', "
+            "updated_at = ? WHERE id = ?",
+            (row["draft"], _now(), _now(), session_id),
         )
     return get_session(session_id)
 

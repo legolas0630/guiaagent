@@ -18,6 +18,7 @@ tree on `main`, not a plan.
 | Follow-up drafts from a session, with notes and save/copy | Working |
 | Review loop: approve with note/timestamp or request changes with note/timestamp; exports include both sections | Working |
 | Session activity timeline: intake, extraction, draft, price options, follow-up, changes, and approval with timestamps | Working |
+| Draft revision history: previous drafts are saved and restorable | Working |
 | Approval metadata: note + timestamp, and approval section in Markdown exports | Working |
 | Quote options: three tiers with scope, investment, timeline, and next steps | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
@@ -31,7 +32,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **99 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **102 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

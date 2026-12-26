@@ -344,6 +344,25 @@ def save_draft(session_id: str, payload: DraftIn) -> dict[str, Any]:
     return db.get_session(session_id)  # type: ignore[return-value]
 
 
+@app.get("/api/sessions/{session_id}/revisions")
+def list_draft_revisions(session_id: str) -> list[dict[str, Any]]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return db.list_draft_revisions(session_id)
+
+
+@app.post("/api/sessions/{session_id}/revisions/{revision_id}/restore")
+def restore_draft_revision(
+    session_id: str, revision_id: str
+) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    updated = db.restore_draft_revision(session_id, revision_id)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Draft revision not found.")
+    return updated
+
+
 @app.post("/api/sessions/{session_id}/approve")
 def approve(session_id: str, payload: ApproveIn) -> dict[str, Any]:
     if not db.get_session(session_id):

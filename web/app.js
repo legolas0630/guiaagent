@@ -59,6 +59,10 @@ const els = {
   changesBtn: $("#changesBtn"),
   changesNote: $("#changesNote"),
   changesMeta: $("#changesMeta"),
+  revisionsBtn: $("#revisionsBtn"),
+  revisionsPanel: $("#revisionsPanel"),
+  refreshRevisions: $("#refreshRevisions"),
+  revisionsList: $("#revisionsList"),
   activityList: $("#activityList"),
   copyBtn: $("#copyBtn"),
   saveBtn: $("#saveBtn"),
@@ -151,6 +155,11 @@ const I18N = {
     changesNotePlaceholder: "Ej.: faltan dos casos de uso",
     changesRequested: "Cambios solicitados. Edita el borrador y aprueba o guarda.",
     changesAt: "Cambios solicitados el",
+    revisions: "Revisiones",
+    refreshRevisions: "Refrescar",
+    revisionsEmpty: "No hay borradores anteriores.",
+    restore: "Restaurar",
+    restored: "Borrador restaurado.",
     activityTitle: "Actividad de la sesión",
     activityEmpty: "Todavía no hay actividad registrada.",
     activityCreated: "Solicitud",
@@ -287,6 +296,11 @@ const I18N = {
     changesNotePlaceholder: "e.g. missing two use cases",
     changesRequested: "Changes requested. Edit the draft, then approve or save.",
     changesAt: "Changes requested at",
+    revisions: "Revisions",
+    refreshRevisions: "Refresh",
+    revisionsEmpty: "No previous drafts yet.",
+    restore: "Restore",
+    restored: "Draft restored.",
     activityTitle: "Session activity",
     activityEmpty: "No activity recorded yet.",
     activityCreated: "Request",
@@ -922,6 +936,46 @@ async function requestChangesDraft() {
   }
 }
 
+async function loadRevisions() {
+  if (!state.session) return;
+  try {
+    const revisions = await api(`/api/sessions/${state.session.id}/revisions`);
+    if (!revisions.length) {
+      els.revisionsList.innerHTML = `<li class="muted">${escapeHtml(t("revisionsEmpty"))}</li>`;
+      return;
+    }
+    els.revisionsList.innerHTML = revisions
+      .map(
+        (revision) => `
+          <li>
+            <span>${escapeHtml(revision.draft?.subject || "")}</span>
+            <button class="ghost" type="button" data-restore="${escapeHtml(revision.id)}">
+              ${escapeHtml(t("restore"))}
+            </button>
+          </li>`,
+      )
+      .join("");
+  } catch (error) {
+    els.revisionsList.innerHTML = `<li class="muted">${escapeHtml(error.message)}</li>`;
+  }
+}
+
+async function restoreRevision(revisionId) {
+  if (!state.session) return;
+  try {
+    const updated = await api(
+      `/api/sessions/${state.session.id}/revisions/${revisionId}/restore`,
+      { method: "POST" },
+    );
+    state.session = updated;
+    renderSession(updated);
+    els.draftNote.textContent = t("restored");
+    await loadRevisions();
+  } catch (error) {
+    els.draftNote.textContent = error.message;
+  }
+}
+
 async function copyDraft() {
   try {
     await navigator.clipboard.writeText(els.draft.value);
@@ -1135,6 +1189,16 @@ function bindEvents() {
   els.saveBtn.addEventListener("click", saveDraft);
   els.approveBtn.addEventListener("click", approveDraft);
   els.changesBtn.addEventListener("click", requestChangesDraft);
+  els.revisionsBtn.addEventListener("click", () => {
+    const isHidden = els.revisionsPanel.classList.contains("hidden");
+    els.revisionsPanel.classList.toggle("hidden", !isHidden);
+    if (isHidden) loadRevisions();
+  });
+  els.refreshRevisions.addEventListener("click", loadRevisions);
+  els.revisionsList.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-restore]");
+    if (button) restoreRevision(button.dataset.restore);
+  });
   els.exportBtn.addEventListener("click", exportDraft);
   els.createFollowup.addEventListener("click", createFollowup);
   els.saveFollowup.addEventListener("click", saveFollowupDraft);

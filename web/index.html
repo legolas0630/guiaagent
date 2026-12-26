@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=17" />
+    <link rel="stylesheet" href="/styles.css?v=18" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -220,8 +220,9 @@
                                   <button id="saveBtn" class="ghost" type="button" data-i18n="save">Guardar cambios</button>
                                   <button id="approveBtn" class="primary" type="button" data-i18n="approve">Aprobar</button>
                                                     <button id="changesBtn" class="ghost" type="button" data-i18n="requestChanges">Pedir cambios</button>
-                                                    <button id="exportBtn" class="ghost" type="button" data-i18n="export">Exportar</button>
-                                                  </div>
+                                                                      <button id="exportBtn" class="ghost" type="button" data-i18n="export">Exportar</button>
+                                                                      <button id="revisionsBtn" class="ghost" type="button" data-i18n="revisions">Revisiones</button>
+                                                                    </div>
                                                   <label for="approveNote" data-i18n="approveNote">
                                                     Nota de aprobación (opcional)
                                                   </label>
@@ -241,7 +242,15 @@
                                                   />
                                                   <p id="changesMeta" class="approval-meta" hidden></p>
                                                   <p id="draftNote" class="muted" aria-live="polite"></p>
-                              </div>
+                                                                                  <div id="revisionsPanel" class="revisions-panel hidden">
+                                                                                    <div class="row">
+                                                                                      <button id="refreshRevisions" class="ghost" type="button" data-i18n="refreshRevisions">
+                                                                                        Refrescar
+                                                                                      </button>
+                                                                                    </div>
+                                                                                    <ul id="revisionsList" class="revisions-list"></ul>
+                                                                                  </div>
+                                                                                </div>
             </article>
 
             <article class="step">
@@ -355,6 +364,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=19"></script>
+    <script src="/app.js?v=20"></script>
   </body>
 </html>

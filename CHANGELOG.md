@@ -47,6 +47,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `/api/agent-runs/{run_id}` detail endpoint, and the Agents page fetches the
   full step list when a past run is selected, including tool names, arguments,
   and results.
+- Draft revision history: every save after the first stores the previous draft;
+  the UI lists revisions and restores an older draft into the session.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

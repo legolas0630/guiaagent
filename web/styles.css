@@ -398,6 +398,30 @@ button {
   font-style: normal;
 }
 
+.revisions-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 253, 248, 0.7);
+}
+
+.revisions-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revisions-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}
+
 .memory-history {
   display: grid;
   gap: 6px;
