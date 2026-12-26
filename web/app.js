@@ -56,6 +56,9 @@ const els = {
   draftNote: $("#draftNote"),
   approveNote: $("#approveNote"),
   approvalMeta: $("#approvalMeta"),
+  changesBtn: $("#changesBtn"),
+  changesNote: $("#changesNote"),
+  changesMeta: $("#changesMeta"),
   copyBtn: $("#copyBtn"),
   saveBtn: $("#saveBtn"),
   approveBtn: $("#approveBtn"),
@@ -142,6 +145,11 @@ const I18N = {
     approveNotePlaceholder: "Ej.: revisado con el cliente",
     approvedAt: "Aprobado el",
     approvalNote: "Nota:",
+    requestChanges: "Pedir cambios",
+    changesNote: "Cambios solicitados (opcional)",
+    changesNotePlaceholder: "Ej.: faltan dos casos de uso",
+    changesRequested: "Cambios solicitados. Edita el borrador y aprueba o guarda.",
+    changesAt: "Cambios solicitados el",
     copied: "Borrador copiado.",
     settingsSaved: "Ajustes guardados.",
     draftLoaded: "Borrador cargado. Edítalo y guarda cuando quieras.",
@@ -149,6 +157,7 @@ const I18N = {
     statusRunning: "Creando",
     statusReady: "En revisión",
     statusApproved: "Aprobado",
+    statusChangesRequested: "Cambios solicitados",
     statusError: "Error",
     labelsClient: "Cliente",
     labelsProject: "Proyecto",
@@ -263,6 +272,11 @@ const I18N = {
     approveNotePlaceholder: "e.g. reviewed with client",
     approvedAt: "Approved at",
     approvalNote: "Note:",
+    requestChanges: "Request changes",
+    changesNote: "Changes requested (optional)",
+    changesNotePlaceholder: "e.g. missing two use cases",
+    changesRequested: "Changes requested. Edit the draft, then approve or save.",
+    changesAt: "Changes requested at",
     copied: "Draft copied.",
     settingsSaved: "Settings saved.",
     draftLoaded: "Draft loaded. Edit it and save whenever you like.",
@@ -270,6 +284,7 @@ const I18N = {
     statusRunning: "Creating",
     statusReady: "Under review",
     statusApproved: "Approved",
+    statusChangesRequested: "Changes requested",
     statusError: "Error",
     labelsClient: "Client",
     labelsProject: "Project",
@@ -623,7 +638,11 @@ async function deleteTemplate(templateId) {
 }
 
 function statusLabel(status) {
-  return t(`status${status.charAt(0).toUpperCase()}${status.slice(1)}`) || status;
+  const key = `status${status
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join("")}`;
+  return t(key) || status;
 }
 
 function showFormError(message) {
@@ -727,7 +746,11 @@ function renderSession(session) {
 
   els.draft.value = session.draft?.body || "";
   els.draftNote.textContent =
-    session.status === "approved" ? t("approved") : t("draftLoaded");
+    session.status === "approved"
+      ? t("approved")
+      : session.status === "changes_requested"
+        ? t("changesRequested")
+        : t("draftLoaded");
 
   if (els.approvalMeta) {
     if (session.status === "approved") {
@@ -743,6 +766,23 @@ function renderSession(session) {
     } else {
       els.approvalMeta.innerHTML = "";
       els.approvalMeta.hidden = true;
+    }
+  }
+
+  if (els.changesMeta) {
+    if (session.status === "changes_requested") {
+      const locale = session.locale === "en" ? "en-US" : "es-MX";
+      const date = session.changes_requested_at
+        ? new Date(session.changes_requested_at).toLocaleString(locale)
+        : "";
+      const note = session.changes_note
+        ? ` · ${escapeHtml(t("approvalNote"))} ${escapeHtml(session.changes_note)}`
+        : "";
+      els.changesMeta.innerHTML = `<strong>${escapeHtml(t("changesAt"))}</strong> ${escapeHtml(date)}${note}`;
+      els.changesMeta.hidden = false;
+    } else {
+      els.changesMeta.innerHTML = "";
+      els.changesMeta.hidden = true;
     }
   }
 }
@@ -841,6 +881,20 @@ async function approveDraft() {
       method: "POST",
       body: { draft, note: els.approveNote.value.trim() },
     });
+    renderSession(updated);
+  } catch (error) {
+    els.draftNote.textContent = error.message;
+  }
+}
+
+async function requestChangesDraft() {
+  if (!state.session) return;
+  try {
+    const updated = await api(`/api/sessions/${state.session.id}/changes`, {
+      method: "POST",
+      body: { note: els.changesNote.value.trim() },
+    });
+    state.session = updated;
     renderSession(updated);
   } catch (error) {
     els.draftNote.textContent = error.message;
@@ -1033,6 +1087,7 @@ function bindEvents() {
   els.copyBtn.addEventListener("click", copyDraft);
   els.saveBtn.addEventListener("click", saveDraft);
   els.approveBtn.addEventListener("click", approveDraft);
+  els.changesBtn.addEventListener("click", requestChangesDraft);
   els.exportBtn.addEventListener("click", exportDraft);
   els.createFollowup.addEventListener("click", createFollowup);
   els.saveFollowup.addEventListener("click", saveFollowupDraft);

@@ -166,7 +166,14 @@ def test_approval_audit_is_wired():
         html = read(page)
         assert 'id="approveNote"' in html, page
         assert 'id="approvalMeta"' in html, page
+        assert 'id="changesBtn"' in html, page
+        assert 'id="changesNote"' in html, page
+        assert 'id="changesMeta"' in html, page
     js = read("app.js")
     assert "approvalMeta" in js
     assert "note: els.approveNote" in js
     assert "approval_note" in js
+    assert "changesMeta" in js
+    assert "requestChangesDraft" in js
+    assert "/changes" in js
+    assert "changes_requested" in js

@@ -119,6 +119,10 @@ class ApproveIn(BaseModel):
     note: str = ""
 
 
+class ChangesRequestIn(BaseModel):
+    note: str = ""
+
+
 class MemoryIn(BaseModel):
     key: str
     value: str
@@ -349,6 +353,13 @@ def approve(session_id: str, payload: ApproveIn) -> dict[str, Any]:
     return db.approve_draft(session_id, payload.note)  # type: ignore[return-value]
 
 
+@app.post("/api/sessions/{session_id}/changes")
+def request_changes(session_id: str, payload: ChangesRequestIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return db.request_changes(session_id, payload.note)  # type: ignore[return-value]
+
+
 @app.post("/api/sessions/{session_id}/export")
 def export_session(session_id: str) -> dict[str, str]:
     session = db.get_session(session_id)
@@ -384,6 +395,17 @@ def export_session(session_id: str) -> dict[str, str]:
         )
         if session.get("approval_note"):
             lines.extend(["", f"Nota: {session.get('approval_note')}"])
+        lines.append("")
+    if session.get("status") == "changes_requested":
+        lines.extend(
+            [
+                "## Cambios solicitados",
+                "",
+                f"Fecha: {session.get('changes_requested_at') or '—'}",
+            ]
+        )
+        if session.get("changes_note"):
+            lines.extend(["", f"Nota: {session.get('changes_note')}"])
         lines.append("")
     lines.append(f"_Exported by GuiaAgent on {session.get('updated_at')}_")
     return {

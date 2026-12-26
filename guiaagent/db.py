@@ -152,6 +152,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN approved_at TEXT")
         if "approval_note" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN approval_note TEXT")
+        if "changes_note" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN changes_note TEXT")
+        if "changes_requested_at" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN changes_requested_at TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -201,6 +205,12 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "approved_at": row["approved_at"] if "approved_at" in row.keys() else None,
         "approval_note": row["approval_note"]
         if "approval_note" in row.keys()
+        else None,
+        "changes_note": row["changes_note"]
+        if "changes_note" in row.keys()
+        else None,
+        "changes_requested_at": row["changes_requested_at"]
+        if "changes_requested_at" in row.keys()
         else None,
     }
 
@@ -266,6 +276,18 @@ def approve_draft(
             "UPDATE sessions SET status = 'approved', approved_at = ?, "
             "approval_note = ?, updated_at = ? WHERE id = ?",
             (_now(), note.strip(), _now(), session_id),
+        )
+    return get_session(session_id)
+
+
+def request_changes(
+    session_id: str, note: str = ""
+) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET status = 'changes_requested', changes_note = ?, "
+            "changes_requested_at = ?, updated_at = ? WHERE id = ?",
+            (note.strip(), _now(), _now(), session_id),
         )
     return get_session(session_id)
 

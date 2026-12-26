@@ -16,6 +16,7 @@ tree on `main`, not a plan.
 | Templates and local memory | Working, including custom saved templates, memory versions/correction, and used-memory tracing |
 | Per-agent run history | Working |
 | Follow-up drafts from a session, with notes and save/copy | Working |
+| Review loop: approve with note/timestamp or request changes with note/timestamp; exports include both sections | Working |
 | Approval metadata: note + timestamp, and approval section in Markdown exports | Working |
 | Quote options: three tiers with scope, investment, timeline, and next steps | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
@@ -29,7 +30,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **94 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **96 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

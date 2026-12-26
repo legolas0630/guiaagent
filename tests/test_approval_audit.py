@@ -61,3 +61,27 @@ def test_export_includes_approval_metadata(client):
 
 def test_approve_missing_session_is_404(client):
     assert client.post("/api/sessions/missing/approve", json={}).status_code == 404
+
+
+def test_request_changes_updates_status_and_export(client):
+    session = _make_session(client)
+    response = client.post(
+        f"/api/sessions/{session['id']}/changes",
+        json={"note": "Faltan dos casos de uso"},
+    )
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["status"] == "changes_requested"
+    assert updated["changes_note"] == "Faltan dos casos de uso"
+    assert updated["changes_requested_at"]
+
+    exported = client.post(f"/api/sessions/{session['id']}/export")
+    assert exported.status_code == 200
+    content = exported.json()["content"]
+    assert "## Cambios solicitados" in content
+    assert "Fecha:" in content
+    assert "Nota: Faltan dos casos de uso" in content
+
+
+def test_request_changes_missing_session_is_404(client):
+    assert client.post("/api/sessions/missing/changes", json={}).status_code == 404
