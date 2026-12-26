@@ -621,6 +621,15 @@ def run_agent(agent_id: str, payload: AgentRunIn) -> dict[str, Any]:
     )
 
 
+@app.get("/api/agent-runs/{run_id}")
+def agent_run_detail(run_id: str) -> dict[str, Any]:
+    _ensure_full("Agent runs")
+    run = db.get_agent_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Agent run not found.")
+    return run
+
+
 @app.get("/api/agents/{agent_id}/runs")
 def agent_runs(agent_id: str) -> list[dict[str, Any]]:
     _ensure_full("Agent runs")

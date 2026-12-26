@@ -43,6 +43,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Session activity timeline: the session API now returns a chronological
   activity list with timestamps and notes, and the workflow/Lite UI renders it
   under “Siguiente paso” / “Next steps”.
+- Agent run audit: the run list includes step/tool counts, a new
+  `/api/agent-runs/{run_id}` detail endpoint, and the Agents page fetches the
+  full step list when a past run is selected, including tool names, arguments,
+  and results.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

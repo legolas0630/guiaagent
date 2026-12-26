@@ -332,7 +332,21 @@ function closeRunModal() {
 }
 
 function renderTranscript(data) {
-  els.runTranscript.textContent = formatTranscript(data.transcript) || "No transcript.";
+  const transcript = formatTranscript(data.transcript) || "No transcript.";
+  const steps = formatSteps(data.steps);
+  els.runTranscript.textContent = steps ? `${transcript}\n\nSteps:\n${steps}` : transcript;
+}
+
+function formatSteps(steps) {
+  if (!Array.isArray(steps) || !steps.length) return "";
+  return steps
+    .map((step) => {
+      const tool = step.tool_name ? ` → ${step.tool_name}` : "";
+      const args = step.tool_args ? ` ${step.tool_args}` : "";
+      const result = step.tool_result ? `\n   result: ${step.tool_result}` : "";
+      return `step ${step.step}: ${step.role}${tool}${args}${result}`;
+    })
+    .join("\n");
 }
 
 function formatTranscript(transcript) {
@@ -367,7 +381,7 @@ async function loadRunHistory(agentId) {
         (run) => `
           <button class="run-row" type="button" data-history="${escapeHtml(run.id)}">
             <span>${escapeHtml(run.message || "")}</span>
-            <strong>${escapeHtml(run.status || "")} · ${escapeHtml(run.created_at || "")}</strong>
+            <strong>${escapeHtml(run.status || "")} · ${escapeHtml(run.step_count ?? 0)} steps · ${escapeHtml(run.tool_count ?? 0)} tools · ${escapeHtml(run.created_at || "")}</strong>
           </button>`,
       )
       .join("");
@@ -377,8 +391,10 @@ async function loadRunHistory(agentId) {
 }
 
 function showRunTranscript(run) {
-  els.runMessage.textContent = `Past run · ${run.status || ""} · ${run.created_at || ""}`;
-  els.runTranscript.textContent = formatTranscript(run.transcript) || "No transcript.";
+  const transcript = formatTranscript(run.transcript) || "No transcript.";
+  const steps = formatSteps(run.steps);
+  els.runMessage.textContent = `Past run · ${run.status || ""} · ${run.step_count ?? 0} steps · ${run.tool_count ?? 0} tools · ${run.created_at || ""}`;
+  els.runTranscript.textContent = steps ? `${transcript}\n\nSteps:\n${steps}` : transcript;
 }
 
 async function submitRun(event) {
@@ -395,7 +411,7 @@ async function submitRun(event) {
         allow_writes: els.runAllowWrites.checked,
       },
     });
-    els.runMessage.textContent = `${data.status} · ${data.steps ?? 0} steps`;
+    els.runMessage.textContent = `${data.status} · ${Array.isArray(data.steps) ? data.steps.length : data.steps ?? 0} steps`;
     renderTranscript(data);
   } catch (error) {
     els.runMessage.textContent = error.message;
@@ -484,7 +500,14 @@ function bindEvents() {
     const row = event.target.closest("[data-history]");
     if (!row) return;
     const run = lastRuns.find((item) => item.id === row.dataset.history);
-    if (run) showRunTranscript(run);
+    if (!run) return;
+    els.runMessage.textContent = "Loading run…";
+    api(`/api/agent-runs/${run.id}`)
+      .then((detail) => showRunTranscript(detail))
+      .catch((error) => {
+        els.runMessage.textContent = error.message;
+        showRunTranscript(run);
+      });
   });
   els.closeRunModal.addEventListener("click", closeRunModal);
   els.cancelRun.addEventListener("click", closeRunModal);

@@ -914,28 +914,56 @@ def list_agent_runs(agent_id: str | None = None) -> list[dict[str, Any]]:
     with get_conn() as conn:
         if agent_id:
             rows = conn.execute(
-                "SELECT * FROM agent_runs WHERE agent_id = ? ORDER BY created_at DESC LIMIT 50",
+                """
+                SELECT r.*,
+                  (SELECT COUNT(*) FROM agent_steps s WHERE s.run_id = r.id) AS step_count,
+                  (SELECT COUNT(*) FROM agent_steps s
+                   WHERE s.run_id = r.id AND s.tool_name IS NOT NULL AND s.tool_name != '') AS tool_count
+                FROM agent_runs r
+                WHERE r.agent_id = ?
+                ORDER BY r.created_at DESC LIMIT 50
+                """,
                 (agent_id,),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM agent_runs ORDER BY created_at DESC LIMIT 50"
+                """
+                SELECT r.*,
+                  (SELECT COUNT(*) FROM agent_steps s WHERE s.run_id = r.id) AS step_count,
+                  (SELECT COUNT(*) FROM agent_steps s
+                   WHERE s.run_id = r.id AND s.tool_name IS NOT NULL AND s.tool_name != '') AS tool_count
+                FROM agent_runs r
+                ORDER BY r.created_at DESC LIMIT 50
+                """
             ).fetchall()
     result = []
     for row in rows:
         item = dict(row)
         item["transcript"] = _json_array(item.get("transcript"))
+        item["step_count"] = item.get("step_count") or 0
+        item["tool_count"] = item.get("tool_count") or 0
         result.append(item)
     return result
 
 
 def get_agent_run(run_id: str) -> dict[str, Any] | None:
     with get_conn() as conn:
-        row = conn.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+        row = conn.execute(
+            """
+            SELECT r.*,
+              (SELECT COUNT(*) FROM agent_steps s WHERE s.run_id = r.id) AS step_count,
+              (SELECT COUNT(*) FROM agent_steps s
+               WHERE s.run_id = r.id AND s.tool_name IS NOT NULL AND s.tool_name != '') AS tool_count
+            FROM agent_runs r WHERE r.id = ?
+            """,
+            (run_id,),
+        ).fetchone()
     if not row:
         return None
     item = dict(row)
     item["transcript"] = _json_array(item.get("transcript"))
+    item["step_count"] = item.get("step_count") or 0
+    item["tool_count"] = item.get("tool_count") or 0
     with get_conn() as conn:
         steps = conn.execute(
             "SELECT * FROM agent_steps WHERE run_id = ? ORDER BY step ASC",

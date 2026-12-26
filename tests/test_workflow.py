@@ -159,7 +159,17 @@ def test_agent_run_endpoint_is_wired(client):
     data = response.json()
     assert data["transcript"]
     assert data["status"] in {"completed", "max_steps", "error"}
-    assert client.get(f"/api/agents/{agent['id']}/runs").json()
+    runs = client.get(f"/api/agents/{agent['id']}/runs").json()
+    assert runs
+    assert "step_count" in runs[0]
+    assert "tool_count" in runs[0]
+    detail = client.get(f"/api/agent-runs/{data['run_id']}").json()
+    assert "steps" in detail
+    assert detail["step_count"] == len(detail["steps"])
+    assert detail["tool_count"] == sum(
+        1 for step in detail["steps"] if step.get("tool_name")
+    )
+    assert client.get("/api/agent-runs/missing").status_code == 404
 
 
 def _workspace(tmp_path, files: dict[str, str]):

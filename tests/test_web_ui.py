@@ -172,6 +172,15 @@ def test_activity_timeline_is_wired():
     assert "activityList" in js
 
 
+def test_agent_run_history_has_audit_detail():
+    js = read("agents.js")
+    assert "formatSteps" in js
+    assert "/api/agent-runs/" in js
+    assert "step_count" in js
+    assert "tool_count" in js
+    assert "runHistory" in read("agents.html")
+
+
 def test_approval_audit_is_wired():
     for page in ("index.html", "lite.html"):
         html = read(page)
