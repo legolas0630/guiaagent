@@ -63,6 +63,9 @@ const els = {
   revisionsPanel: $("#revisionsPanel"),
   refreshRevisions: $("#refreshRevisions"),
   revisionsList: $("#revisionsList"),
+  revisionDiff: $("#revisionDiff"),
+  revisionDiffBody: $("#revisionDiffBody"),
+  closeRevisionDiff: $("#closeRevisionDiff"),
   activityList: $("#activityList"),
   copyBtn: $("#copyBtn"),
   saveBtn: $("#saveBtn"),
@@ -163,6 +166,8 @@ const I18N = {
     revisionsEmpty: "No hay borradores anteriores.",
     restore: "Restaurar",
     restored: "Borrador restaurado.",
+    compare: "Comparar",
+    noChanges: "Sin cambios.",
     activityTitle: "Actividad de la sesión",
     activityEmpty: "Todavía no hay actividad registrada.",
     activityCreated: "Solicitud",
@@ -307,6 +312,8 @@ const I18N = {
     revisionsEmpty: "No previous drafts yet.",
     restore: "Restore",
     restored: "Draft restored.",
+    compare: "Compare",
+    noChanges: "No changes.",
     activityTitle: "Session activity",
     activityEmpty: "No activity recorded yet.",
     activityCreated: "Request",
@@ -958,11 +965,28 @@ async function loadRevisions() {
             <button class="ghost" type="button" data-restore="${escapeHtml(revision.id)}">
               ${escapeHtml(t("restore"))}
             </button>
+            <button class="ghost" type="button" data-compare="${escapeHtml(revision.id)}">
+              ${escapeHtml(t("compare"))}
+            </button>
           </li>`,
       )
       .join("");
   } catch (error) {
     els.revisionsList.innerHTML = `<li class="muted">${escapeHtml(error.message)}</li>`;
+  }
+}
+
+async function compareRevision(revisionId) {
+  if (!state.session) return;
+  try {
+    const data = await api(
+      `/api/sessions/${state.session.id}/revisions/${revisionId}/diff`,
+    );
+    els.revisionDiffBody.textContent = data.diff || t("noChanges");
+    els.revisionDiff.classList.remove("hidden");
+  } catch (error) {
+    els.revisionDiffBody.textContent = error.message;
+    els.revisionDiff.classList.remove("hidden");
   }
 }
 
@@ -1222,8 +1246,16 @@ function bindEvents() {
   });
   els.refreshRevisions.addEventListener("click", loadRevisions);
   els.revisionsList.addEventListener("click", (event) => {
-    const button = event.target.closest("[data-restore]");
-    if (button) restoreRevision(button.dataset.restore);
+    const restore = event.target.closest("[data-restore]");
+    if (restore) {
+      restoreRevision(restore.dataset.restore);
+      return;
+    }
+    const compare = event.target.closest("[data-compare]");
+    if (compare) compareRevision(compare.dataset.compare);
+  });
+  els.closeRevisionDiff.addEventListener("click", () => {
+    els.revisionDiff.classList.add("hidden");
   });
   els.exportBtn.addEventListener("click", exportDraft);
   els.createFollowup.addEventListener("click", createFollowup);

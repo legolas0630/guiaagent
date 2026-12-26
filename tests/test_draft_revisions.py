@@ -54,3 +54,25 @@ def test_restore_missing_revision_is_404(client):
     session = _make_session(client)
     response = client.post(f"/api/sessions/{session['id']}/revisions/missing/restore")
     assert response.status_code == 404
+
+
+def test_revision_diff_endpoint(client):
+    session = _make_session(client)
+    client.post(f"/api/sessions/{session['id']}/draft", json=_draft("v1"))
+    client.post(f"/api/sessions/{session['id']}/draft", json=_draft("v2"))
+    revisions = client.get(f"/api/sessions/{session['id']}/revisions").json()
+    v1 = next(item for item in revisions if item["draft"]["body"] == "v1")
+
+    response = client.get(f"/api/sessions/{session['id']}/revisions/{v1['id']}/diff")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["before"]["body"] == "v1"
+    assert data["after"]["body"] == "v2"
+    assert "-" in data["diff"]
+    assert "+" in data["diff"]
+
+
+def test_revision_diff_missing_is_404(client):
+    session = _make_session(client)
+    response = client.get(f"/api/sessions/{session['id']}/revisions/missing/diff")
+    assert response.status_code == 404

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -353,6 +354,34 @@ def list_draft_revisions(session_id: str) -> list[dict[str, Any]]:
     if not db.get_session(session_id):
         raise HTTPException(status_code=404, detail="Session not found.")
     return db.list_draft_revisions(session_id)
+
+
+@app.get("/api/sessions/{session_id}/revisions/{revision_id}/diff")
+def revision_diff(session_id: str, revision_id: str) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    revisions = db.list_draft_revisions(session_id)
+    revision = next((item for item in revisions if item["id"] == revision_id), None)
+    if not revision:
+        raise HTTPException(status_code=404, detail="Draft revision not found.")
+    session = db.get_session(session_id)
+    before = revision.get("draft") or {}
+    after = session.get("draft") or {}
+    diff = "\n".join(
+        difflib.unified_diff(
+            (before.get("body") or "").splitlines(),
+            (after.get("body") or "").splitlines(),
+            fromfile="revision",
+            tofile="current",
+            lineterm="",
+        )
+    )
+    return {
+        "revision_id": revision_id,
+        "before": before,
+        "after": after,
+        "diff": diff,
+    }
 
 
 @app.post("/api/sessions/{session_id}/revisions/{revision_id}/restore")

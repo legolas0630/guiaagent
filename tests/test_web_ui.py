@@ -171,7 +171,10 @@ def test_draft_revisions_are_wired():
     js = read("app.js")
     assert "loadRevisions" in js
     assert "restoreRevision" in js
+    assert "compareRevision" in js
     assert "/revisions/" in js
+    assert "data-compare" in js
+    assert "revisionDiff" in js
 
 
 def test_activity_timeline_is_wired():

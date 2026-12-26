@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=19" />
+    <link rel="stylesheet" href="/styles.css?v=20" />
   </head>
   <body data-lite="true">
     <div class="backdrop" aria-hidden="true">
@@ -200,7 +200,13 @@
                                                                                       </button>
                                                                                     </div>
                                                                                     <ul id="revisionsList" class="revisions-list"></ul>
-                                                                                  </div>
+                                                                                                                      <div id="revisionDiff" class="revision-diff hidden">
+                                                                                                                        <div class="row">
+                                                                                                                          <button id="closeRevisionDiff" class="ghost" type="button" data-i18n="close">Cerrar</button>
+                                                                                                                        </div>
+                                                                                                                        <pre id="revisionDiffBody"></pre>
+                                                                                                                      </div>
+                                                                                                                    </div>
                                                                                 </div>
             </article>
 
@@ -314,6 +320,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=21"></script>
+    <script src="/app.js?v=22"></script>
   </body>
 </html>

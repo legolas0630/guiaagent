@@ -52,6 +52,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Quote option selection: choosing a tier stores `selected_quote`, highlights
   the card, and exports include an `## Opcion seleccionada` section with the
   chosen scope, investment, timeline, and next steps.
+- Revision comparison: `GET /api/sessions/{id}/revisions/{revision_id}/diff`
+  returns a unified diff between a saved revision and the current draft; the
+  UI adds a Compare action beside Restore.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the
