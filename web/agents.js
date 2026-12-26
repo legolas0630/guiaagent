@@ -361,7 +361,11 @@ function formatSteps(steps) {
           const write = value.result;
           result = `\n   ${write.created ? "Created" : "Updated"} ${write.path}\n${write.diff || "(no changes)"}`;
         } else {
-          result = `\n   result: ${step.tool_result}`;
+          result = `\n   result: ${
+            typeof step.tool_result === "string"
+              ? step.tool_result
+              : JSON.stringify(step.tool_result)
+          }`;
         }
       }
       return `step ${step.step}: ${step.role}${tool}${args}${result}`;
