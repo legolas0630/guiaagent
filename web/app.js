@@ -77,6 +77,7 @@ const els = {
   approveBtn: $("#approveBtn"),
   exportBtn: $("#exportBtn"),
   exportJsonBtn: $("#exportJsonBtn"),
+  duplicateBtn: $("#duplicateBtn"),
   nextSteps: $("#nextSteps"),
   settingsModal: $("#settingsModal"),
   closeSettings: $("#closeSettings"),
@@ -202,6 +203,7 @@ const I18N = {
     exported: "Exportación descargada.",
     exportJson: "Exportar JSON",
     jsonExported: "JSON descargado.",
+    sessionDuplicated: "Sesión duplicada.",
     statusRunning: "Creando",
     statusReady: "En revisión",
     statusApproved: "Aprobado",
@@ -363,6 +365,7 @@ const I18N = {
     exported: "Export downloaded.",
     exportJson: "Export JSON",
     jsonExported: "JSON downloaded.",
+    sessionDuplicated: "Session duplicated.",
     statusRunning: "Creating",
     statusReady: "Under review",
     statusApproved: "Approved",
@@ -898,6 +901,7 @@ async function loadSession(id) {
   try {
     const session = await api(`/api/sessions/${id}`);
     renderSession(session);
+    els.duplicateBtn.disabled = false;
     focusResult();
   } catch (error) {
     showFormError(error.message);
@@ -1039,6 +1043,20 @@ async function restoreRevision(revisionId) {
     await loadRevisions();
   } catch (error) {
     els.draftNote.textContent = error.message;
+  }
+}
+
+async function duplicateSession() {
+  if (!state.session) return;
+  try {
+    const data = await api(`/api/sessions/${state.session.id}/duplicate`, {
+      method: "POST",
+    });
+    await loadSession(data.session.id);
+    await loadHistory();
+    els.importMessage.textContent = t("sessionDuplicated");
+  } catch (error) {
+    showFormError(error.message);
   }
 }
 
@@ -1395,6 +1413,7 @@ function bindEvents() {
   });
   els.exportBtn.addEventListener("click", exportDraft);
   els.exportJsonBtn.addEventListener("click", exportJson);
+  els.duplicateBtn.addEventListener("click", duplicateSession);
   els.createFollowup.addEventListener("click", createFollowup);
   els.saveFollowup.addEventListener("click", saveFollowupDraft);
   els.copyFollowup.addEventListener("click", copyFollowupDraft);

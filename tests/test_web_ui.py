@@ -164,11 +164,15 @@ def test_quote_options_workflow_is_wired():
 def test_export_json_is_wired():
     for page in ("index.html", "lite.html"):
         html = read(page)
-        assert 'id="exportJsonBtn"' in html, page
+        assert 'id="exportJsonBtn"' in html
+        assert 'id="duplicateBtn"' in html
     js = read("app.js")
     assert "exportJson" in js
     assert "/export.json" in js
     assert "jsonExported" in js
+    assert "duplicateSession" in js
+    assert "/duplicate" in js
+    assert "sessionDuplicated" in js
 
 
 def test_import_backup_is_wired():

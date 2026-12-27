@@ -76,6 +76,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Run transcript export: the agent run modal downloads a Markdown report with
   status, timestamps, request, response, transcript, and step-level tool
   results/writes.
+- Session duplicate: POST /api/sessions/{id}/duplicate copies the current draft,
+  extraction, quote options, follow-up, memories, and revisions into a new
+  "Copy of ..." session ready for editing. Both the workflow and lite pages get
+  a Duplicate button enabled after a session loads.
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.

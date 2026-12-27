@@ -360,6 +360,17 @@ def get_session(session_id: str) -> dict[str, Any]:
     return session
 
 
+@app.post("/api/sessions/{session_id}/duplicate")
+def duplicate_session(session_id: str) -> dict[str, Any]:
+    session = db.duplicate_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return {
+        "session": session,
+        "revision_count": len(db.list_draft_revisions(session["id"])),
+    }
+
+
 @app.post("/api/sessions/{session_id}/draft")
 def save_draft(session_id: str, payload: DraftIn) -> dict[str, Any]:
     if not db.get_session(session_id):

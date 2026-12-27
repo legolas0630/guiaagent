@@ -475,6 +475,71 @@ def set_status(session_id: str, status: str) -> None:
         )
 
 
+def duplicate_session(session_id: str) -> dict[str, Any] | None:
+    source = get_session(session_id)
+    if not source:
+        return None
+    new_id = uuid.uuid4().hex
+    now = _now()
+    title = f"Copy of {source['title']}"[:80]
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO sessions (
+                id, title, input_text, locale, status, agent_id, extraction, draft,
+                extraction_at, draft_at, quote_options_at, followup_at, selected_quote,
+                created_at, updated_at, approved_at, approval_note, changes_note,
+                changes_requested_at, memories_used, quote_options, followup
+            ) VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?)
+            """,
+            (
+                new_id,
+                title,
+                source["input_text"],
+                source["locale"],
+                source.get("agent_id"),
+                json.dumps(source.get("extraction"), ensure_ascii=False)
+                if source.get("extraction") is not None
+                else None,
+                json.dumps(source.get("draft"), ensure_ascii=False)
+                if source.get("draft") is not None
+                else None,
+                source.get("extraction_at"),
+                source.get("draft_at"),
+                source.get("quote_options_at"),
+                source.get("followup_at"),
+                json.dumps(source.get("selected_quote"), ensure_ascii=False)
+                if source.get("selected_quote") is not None
+                else None,
+                now,
+                now,
+                json.dumps(source.get("memories_used"), ensure_ascii=False)
+                if source.get("memories_used") is not None
+                else None,
+                json.dumps(source.get("quote_options"), ensure_ascii=False)
+                if source.get("quote_options") is not None
+                else None,
+                json.dumps(source.get("followup"), ensure_ascii=False)
+                if source.get("followup") is not None
+                else None,
+            ),
+        )
+        for revision in list_draft_revisions(session_id):
+            conn.execute(
+                "INSERT INTO draft_revisions (id, session_id, draft, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (
+                    uuid.uuid4().hex,
+                    new_id,
+                    json.dumps(revision["draft"], ensure_ascii=False)
+                    if revision.get("draft") is not None
+                    else "null",
+                    now,
+                ),
+            )
+    return get_session(new_id)
+
+
 def save_extraction(session_id: str, extraction: dict[str, Any]) -> None:
     with get_conn() as conn:
         conn.execute(
