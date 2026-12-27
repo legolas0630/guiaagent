@@ -459,13 +459,23 @@ def export_all_sessions() -> dict[str, Any]:
         "schema_version": 1,
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sessions": items,
+        "templates": db.list_workflow_templates(),
+        "memories": db.list_memories(),
     }
 
 
 @app.post("/api/sessions/import-bundle")
 def import_bundle(payload: BundleBackupIn) -> dict[str, Any]:
     items = payload.payload.get("sessions")
-    if not isinstance(items, list) or not items:
+    templates = payload.payload.get("templates", [])
+    memories = payload.payload.get("memories", [])
+    if not isinstance(items, list):
+        raise HTTPException(status_code=400, detail="Backup has no sessions.")
+    if not isinstance(templates, list) or not isinstance(memories, list):
+        raise HTTPException(
+            status_code=400, detail="Backup templates and memories must be lists."
+        )
+    if not items and not templates and not memories:
         raise HTTPException(status_code=400, detail="Backup has no sessions.")
     imported_ids = []
     replaced = 0
@@ -483,10 +493,60 @@ def import_bundle(payload: BundleBackupIn) -> dict[str, Any]:
         if existed:
             replaced += 1
         imported_ids.append(session["id"])
+
+    templates_imported = 0
+    templates_skipped = 0
+    for template in templates:
+        if not isinstance(template, dict) or not template.get("id"):
+            raise HTTPException(status_code=400, detail="Invalid backup template.")
+        if not isinstance(template.get("prompt"), dict):
+            raise HTTPException(
+                status_code=400, detail="Invalid backup template prompt."
+            )
+        template_id = str(template["id"])
+        existing = db.get_workflow_template(template_id)
+        if existing and not payload.replace:
+            templates_skipped += 1
+            continue
+        if existing:
+            db.update_workflow_template(
+                template_id,
+                name=str(template.get("name") or template_id),
+                description=str(template.get("description") or ""),
+                prompt=template["prompt"],
+            )
+        else:
+            db.create_workflow_template(
+                template_id,
+                name=str(template.get("name") or template_id),
+                description=str(template.get("description") or ""),
+                prompt=template["prompt"],
+            )
+        templates_imported += 1
+
+    memories_imported = 0
+    existing_memories = {item["key"]: item for item in db.list_memories()}
+    for memory in memories:
+        if (
+            not isinstance(memory, dict)
+            or not isinstance(memory.get("key"), str)
+            or not memory["key"]
+            or not isinstance(memory.get("value"), str)
+        ):
+            raise HTTPException(status_code=400, detail="Invalid backup memory.")
+        key = memory["key"]
+        if key in existing_memories and not payload.replace:
+            continue
+        db.add_memory(key, memory["value"])
+        memories_imported += 1
+
     return {
         "imported": len(imported_ids),
         "session_ids": imported_ids,
         "replaced": replaced,
+        "templates_imported": templates_imported,
+        "templates_skipped": templates_skipped,
+        "memories_imported": memories_imported,
     }
 
 

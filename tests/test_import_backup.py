@@ -94,6 +94,45 @@ def test_import_bundle_invalid_is_400(client):
     assert response.status_code == 400
 
 
+def test_export_includes_templates_and_memories(client):
+    template = client.post(
+        "/api/templates",
+        json={
+            "id": "backup-template",
+            "name": "Backup template",
+            "description": "Restored by the workspace backup",
+            "prompt": {"es": "Plantilla de prueba", "en": "Test template"},
+        },
+    ).json()
+    client.put("/api/memories", json={"key": "client", "value": "Acme"})
+
+    backup = client.get("/api/export").json()
+    assert any(
+        item["id"] == template["id"] for item in backup["templates"]
+    )
+    assert {"key": "client", "value": "Acme"} in backup["memories"]
+
+    client.delete(f"/api/templates/{template['id']}")
+    client.delete("/api/memories/client")
+
+    response = client.post(
+        "/api/sessions/import-bundle",
+        json={"payload": backup, "replace": True},
+    )
+    assert response.status_code == 200
+    imported = response.json()
+    assert imported["templates_imported"] == 1
+    assert imported["memories_imported"] == 1
+    templates = client.get("/api/templates").json()
+    assert any(
+        item["id"] == "backup-template" and item["name"] == "Backup template"
+        for item in templates
+    )
+    assert client.get("/api/memories").json() == [
+        {"key": "client", "value": "Acme"}
+    ]
+
+
 def test_import_bundle_replace_existing(client):
     first = _make_session(client)
     second = _make_session(client)

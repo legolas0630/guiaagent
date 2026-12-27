@@ -120,6 +120,8 @@ const I18N = {
     exportAllSuccess: "Respaldo completo exportado.",
     sessionsImported: "sesiones importadas",
     sessionsReplaced: "sustituidas",
+    templatesImported: "plantillas importadas",
+    memoriesImported: "memorias importadas",
     emptyTitle: "Empieza con una petición real",
     emptyText:
       "Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador para que lo revises.",
@@ -279,6 +281,8 @@ const I18N = {
     exportAllSuccess: "Full backup exported.",
     sessionsImported: "sessions imported",
     sessionsReplaced: "replaced",
+    templatesImported: "templates imported",
+    memoriesImported: "memories imported",
     emptyTitle: "Start with a real request",
     emptyText:
       "Paste a brief, an email, or a message. Guia extracts the scope and prepares a draft for you to review.",
@@ -1091,10 +1095,18 @@ async function importBackupFile(file) {
           body: { payload, replace: els.importReplace.checked },
         });
     if (isBundle) {
+      const parts = [];
+      if (data.imported) parts.push(`${data.imported} ${t("sessionsImported")}`);
+      if (data.templates_imported) {
+        parts.push(`${data.templates_imported} ${t("templatesImported")}`);
+      }
+      if (data.memories_imported) {
+        parts.push(`${data.memories_imported} ${t("memoriesImported")}`);
+      }
       const suffix = data.replaced
         ? ` · ${data.replaced} ${t("sessionsReplaced")}`
         : "";
-      els.importMessage.textContent = `${data.imported} ${t("sessionsImported")}${suffix}`;
+      els.importMessage.textContent = `${parts.join(" · ")}${suffix}`;
       await loadHistory();
       if (data.session_ids?.length) await loadSession(data.session_ids[0]);
     } else {

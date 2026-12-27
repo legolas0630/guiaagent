@@ -90,6 +90,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   history panel adds Export all and auto-detects bundles on import. The import
   accepts `replace: true` and replaces existing sessions by ID, returning a
   `replaced` count alongside `imported` and `session_ids`.
+- Workspace backup contents: export now includes custom workflow templates and
+  memories alongside sessions/revisions; bundle import restores missing
+  templates and memories, updates them with `replace: true`, and reports
+  `templates_imported`, `templates_skipped`, and `memories_imported`.
 - `guiaagent-lite` and `start-lite.bat` start the standalone quick-start page
   and open `/lite.html`; `docs/packaging.md` covers wheel/venv checks, portable
   data paths, and Tauri/Electron wrapper notes. The packaging test installs the

@@ -91,7 +91,9 @@ future work.
    restore that backup as a new session or, with the replace checkbox, replace
    the existing session with the same ID. Export all / Import all handle a
    multi-session bundle, and the same replace option restores bundle sessions
-   by ID when a session already exists. The session timeline
+   by ID when a session already exists. Export all also includes custom
+   templates and memories; Import all restores missing ones and updates them
+   when replace is on. The session timeline
    records the intake, extraction, draft, price options, follow-up, changes,
    and approval events with timestamps. Previous drafts are kept as revisions
    and can be restored. You can compare any revision with the current draft

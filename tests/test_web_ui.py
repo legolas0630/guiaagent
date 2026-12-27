@@ -190,6 +190,8 @@ def test_import_backup_is_wired():
     assert "import-bundle" in js
     assert "sessionsImported" in js
     assert "sessionsReplaced" in js
+    assert "templatesImported" in js
+    assert "memoriesImported" in js
 
 
 def test_run_transcript_export_is_wired():
