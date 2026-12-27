@@ -34,10 +34,23 @@ jobs:
 
       - name: Smoke test Linux
         if: runner.os == 'Linux'
-        run: ./dist-exe/guiaagent/guiaagent --help
+        run: |
+          chmod +x dist-exe/guiaagent/guiaagent scripts/smoke-linux.sh
+          ./scripts/smoke-linux.sh ./dist-exe/guiaagent/guiaagent
+
+      - name: Package Linux tarball
+        if: runner.os == 'Linux'
+        run: tar -czf guiaagent-linux-x86_64.tar.gz -C dist-exe guiaagent
 
       - uses: actions/upload-artifact@v4
         with:
           name: guiaagent-${{ matrix.os }}
           path: dist-exe/guiaagent
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: guiaagent-linux-x86_64-tarball
+          path: guiaagent-linux-x86_64.tar.gz
           if-no-files-found: error
