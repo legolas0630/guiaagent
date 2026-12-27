@@ -8,7 +8,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=10" />
+    <link rel="stylesheet" href="/styles.css?v=11" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -60,6 +60,18 @@
       </div>
 
       <div id="agentGrid" class="agent-grid"></div>
+
+      <section class="write-audit" aria-labelledby="writeAuditTitle">
+        <div class="write-audit-head">
+          <div>
+            <span class="eyebrow">Audit</span>
+            <h2 id="writeAuditTitle">Write decisions</h2>
+          </div>
+          <button id="refreshAudit" class="ghost" type="button">Refresh</button>
+        </div>
+        <p id="writeAuditMessage" class="muted" aria-live="polite"></p>
+        <div id="writeAudit" class="write-audit-list"></div>
+      </section>
 
       <details class="mcp-admin">
         <summary>MCP servers</summary>
@@ -151,6 +163,6 @@
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/agents.js?v=12"></script>
+    <script src="/agents.js?v=13"></script>
   </body>
 </html>

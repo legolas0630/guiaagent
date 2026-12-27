@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS agent_pending_writes (
     diff TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending',
     result TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    decided_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS messages (
@@ -192,6 +193,16 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN followup_at TEXT")
         if "selected_quote" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN selected_quote TEXT")
+        write_columns = {
+            row[1]
+            for row in conn.execute(
+                "PRAGMA table_info(agent_pending_writes)"
+            ).fetchall()
+        }
+        if "decided_at" not in write_columns:
+            conn.execute(
+                "ALTER TABLE agent_pending_writes ADD COLUMN decided_at TEXT"
+            )
         conn.commit()
     finally:
         conn.close()
@@ -1232,6 +1243,24 @@ def get_pending_write(write_id: str) -> dict[str, Any] | None:
     return _pending_row(row) if row else None
 
 
+def list_write_decisions(limit: int = 100) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            """
+            SELECT w.*,
+              r.message AS run_message,
+              r.status AS run_status
+            FROM agent_pending_writes w
+            LEFT JOIN agent_runs r ON r.id = w.run_id
+            WHERE w.status IN ('approved', 'rejected')
+            ORDER BY COALESCE(w.decided_at, w.created_at) DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [_pending_row(row) for row in rows]
+
+
 def stage_pending_write(
     run_id: str,
     tool_name: str,
@@ -1276,10 +1305,12 @@ def resolve_pending_write(
         result = {"ok": False, "error": "Write rejected."}
     with get_conn() as conn:
         conn.execute(
-            "UPDATE agent_pending_writes SET status = ?, result = ? WHERE id = ?",
+            "UPDATE agent_pending_writes SET status = ?, result = ?, decided_at = ? "
+            "WHERE id = ?",
             (
                 "approved" if action == "approve" else "rejected",
                 json.dumps(result, ensure_ascii=False),
+                _now(),
                 write_id,
             ),
         )

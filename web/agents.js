@@ -45,6 +45,9 @@ const els = {
   refreshHistory: $("#refreshHistory"),
   runHistory: $("#runHistory"),
   agentsStatus: $("#agentsStatus"),
+  refreshAudit: $("#refreshAudit"),
+  writeAudit: $("#writeAudit"),
+  writeAuditMessage: $("#writeAuditMessage"),
 };
 
 let agents = [];
@@ -460,7 +463,53 @@ async function resolvePendingWrite(writeId, action) {
     showRunTranscript(updated);
   } catch (error) {
     els.runMessage.textContent = error.message;
+  } finally {
+    await loadWriteAudit();
   }
+}
+
+async function loadWriteAudit() {
+  if (!els.writeAudit) return;
+  try {
+    const data = await api("/api/write-decisions?limit=100");
+    const writes = data.writes || [];
+    if (!writes.length) {
+      els.writeAudit.innerHTML = '<p class="muted">No write decisions yet.</p>';
+      els.writeAuditMessage.textContent = "";
+      return;
+    }
+    els.writeAudit.innerHTML = writes
+      .map((item) => {
+        const path = item.args?.path || item.args?.file_path || "";
+        const result =
+          item.result && typeof item.result === "object"
+            ? item.result.error || JSON.stringify(item.result)
+            : "";
+        const status = item.status === "approved" ? "approved" : "rejected";
+        const when = formatAuditDate(item.decided_at || item.created_at);
+        return `
+          <div class="write-audit-item">
+            <div class="write-audit-path"><strong>${escapeHtml(item.tool_name)}</strong> · ${escapeHtml(path)}</div>
+            <div class="write-audit-meta">Run ${escapeHtml(item.run_id || "")} · ${escapeHtml(item.run_message || "")}</div>
+            <div class="row">
+              <span class="write-audit-status ${status}">${escapeHtml(status)}</span>
+              <span class="write-audit-meta">${escapeHtml(when)}</span>
+            </div>
+            ${result ? `<div class="write-audit-meta" style="grid-column:1/-1">${escapeHtml(result)}</div>` : ""}
+          </div>`;
+      })
+      .join("");
+    els.writeAuditMessage.textContent = `${writes.length} decision(s).`;
+  } catch (error) {
+    els.writeAudit.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    els.writeAuditMessage.textContent = "";
+  }
+}
+
+function formatAuditDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
 async function submitRun(event) {
@@ -567,6 +616,7 @@ function bindEvents() {
   });
   els.runForm.addEventListener("submit", submitRun);
   els.refreshHistory.addEventListener("click", () => loadRunHistory(els.runAgentId.value));
+  els.refreshAudit.addEventListener("click", loadWriteAudit);
   els.runHistory.addEventListener("click", (event) => {
     const row = event.target.closest("[data-history]");
     if (!row) return;
@@ -609,6 +659,7 @@ async function init() {
   bindEvents();
   await loadSettings();
   await Promise.all([loadAgents(), loadMcp()]);
+  await loadWriteAudit();
 }
 
 init();

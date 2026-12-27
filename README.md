@@ -125,7 +125,9 @@ are persisted. File writes return a unified before/after diff, and the run
 detail shows Created/Updated paths with that diff. Writes are staged with a
 per-file diff and require approve/reject before touching the workspace. Past
 runs are kept per agent, show step/tool counts, and can be reopened with a full
-step-level audit.
+step-level audit. The Agents page also has a Write decisions audit that lists
+every resolved write with its timestamp, tool, path, run, result/error, and
+decision, so approval history is visible after the run closes.
 
 MCP support includes local stdio servers and HTTP MCP endpoints. Add and test a
 server on the Agents page, then attach it to an agent. The client initializes,

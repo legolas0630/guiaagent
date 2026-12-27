@@ -192,6 +192,19 @@ def test_import_backup_is_wired():
     assert "sessionsReplaced" in js
 
 
+def test_write_audit_is_wired():
+    html = read("agents.html")
+    assert 'id="refreshAudit"' in html
+    assert 'id="writeAudit"' in html
+    assert 'id="writeAuditMessage"' in html
+    js = read("agents.js")
+    assert "loadWriteAudit" in js
+    assert "/api/write-decisions?limit=100" in js
+    assert "write-audit-status" in js
+    css = read("styles.css")
+    assert ".write-audit" in css
+
+
 def test_draft_revisions_are_wired():
     for page in ("index.html", "lite.html"):
         html = read(page)

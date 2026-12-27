@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -821,6 +821,12 @@ def agent_run_detail(run_id: str) -> dict[str, Any]:
     if not run:
         raise HTTPException(status_code=404, detail="Agent run not found.")
     return run
+
+
+@app.get("/api/write-decisions")
+def write_decisions(limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
+    _ensure_full("Agent runs")
+    return {"writes": db.list_write_decisions(limit)}
 
 
 def _finalize_pending_run(run_id: str) -> dict[str, Any]:

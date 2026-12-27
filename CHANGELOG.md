@@ -63,6 +63,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Per-file write approval: agent `guia_write_file` calls are staged in
   `agent_pending_writes` with a diff; `POST .../writes/{id}/approve` or
   `/reject` executes or skips each file, then finalizes the run.
+- Write decisions audit: every approved or rejected write records a decision
+  timestamp and is listed in `/api/write-decisions` and on the Agents page with
+  the tool, path, run, message, result/error, and time. Pending writes are
+  excluded until they are decided.
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.

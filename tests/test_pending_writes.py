@@ -107,3 +107,35 @@ def test_pending_write_reject_keeps_file_untouched(client, tmp_path):
     assert run["response"] == "Writes rejected."
     assert not (tmp_path / "notes.txt").exists()
     assert run["pending_writes"][0]["status"] == "rejected"
+
+
+def test_write_decisions_include_approved_and_rejected(client, tmp_path):
+    approved_run, approved_write = _pending_run(client, tmp_path, content="first")
+    rejected_run, rejected_write = _pending_run(client, tmp_path, content="second")
+    approved = client.post(
+        f"/api/agent-runs/{approved_run}/writes/{approved_write['id']}/approve"
+    )
+    rejected = client.post(
+        f"/api/agent-runs/{rejected_run}/writes/{rejected_write['id']}/reject"
+    )
+    assert approved.status_code == 200
+    assert rejected.status_code == 200
+
+    response = client.get("/api/write-decisions?limit=100")
+    assert response.status_code == 200
+    writes = response.json()["writes"]
+    assert len(writes) == 2
+    by_run = {item["run_id"]: item for item in writes}
+    assert by_run[approved_run]["status"] == "approved"
+    assert by_run[approved_run]["decided_at"]
+    assert by_run[approved_run]["result"]["ok"] is True
+    assert by_run[approved_run]["result"]["result"]["path"].endswith("notes.txt")
+    assert by_run[rejected_run]["status"] == "rejected"
+    assert by_run[rejected_run]["decided_at"]
+    assert by_run[rejected_run]["result"]["error"] == "Write rejected."
+
+    pending_run, pending_write = _pending_run(client, tmp_path, content="third")
+    assert pending_write["status"] == "pending"
+    assert pending_run not in by_run
+    response = client.get("/api/write-decisions?limit=100")
+    assert len(response.json()["writes"]) == 2
