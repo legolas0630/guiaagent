@@ -24,7 +24,14 @@ from .agents import (
     import_agent_payload,
     require_agent,
 )
-from .config import get_api_key, load_settings, public_settings, save_settings, set_api_key
+from .config import (
+    get_api_key,
+    is_local_base_url,
+    load_settings,
+    public_settings,
+    save_settings,
+    set_api_key,
+)
 from .llm import LLMError, chat
 from .mcp import MCPError, connect_and_list_tools
 from .runner import run_agent as run_agent_loop
@@ -237,8 +244,15 @@ def put_settings(payload: SettingsIn) -> dict[str, Any]:
 
     if payload.api_key:
         set_api_key(payload.api_key)
-    elif not settings.mock and not get_api_key():
-        raise HTTPException(status_code=400, detail="Enter an API key or enable demo mode.")
+    elif (
+        not settings.mock
+        and not get_api_key()
+        and not is_local_base_url(settings.base_url)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Enter an API key, use a localhost/127.0.0.1 endpoint without a key, or enable demo mode.",
+        )
 
     save_settings(settings)
     return public_settings(settings)

@@ -87,6 +87,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   capabilities consistently in the API and UI; `/api/bootstrap` exposes the
   active profile, capabilities, feature list, and settings. Settings can switch
   profiles, and `guiaagent serve --profile` / `./start.sh` accept the same.
+- Local models: loopback HTTP endpoints (`localhost`, `127.0.0.1`, `::1`) can
+  run without an API key, including Ollama/LM Studio-style
+  `/v1/chat/completions` servers. The settings UI adds a local preset and
+  exposes `local_model` / `api_key_required`; remote endpoints still require a
+  key. This works in source, wheel, and frozen desktop builds.
 - Linux/macOS launchers: `./start.sh` and `./start-lite.sh` pass through serve
   flags and support profiles.
 - PyInstaller onedir spec: `packaging/guiaagent.spec` bundles the UI and console

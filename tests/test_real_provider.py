@@ -228,6 +228,63 @@ def test_real_provider_session_end_to_end(client, provider):
     assert "Proyecto del proveedor real" in second["user"]
 
 
+def test_local_provider_end_to_end_without_api_key(tmp_path, monkeypatch, provider):
+    monkeypatch.setenv("GUIAAGENT_HOME", str(tmp_path))
+    local = f"http://127.0.0.1:{provider.server_port}/v1"
+    monkeypatch.setattr(
+        api_module,
+        "load_settings",
+        lambda: Settings(
+            base_url=local,
+            model="mock-model",
+            mock=False,
+            locale="es",
+            mode="full",
+        ),
+    )
+    monkeypatch.setattr(llm_module, "get_api_key", lambda: None)
+
+    with TestClient(app) as client:
+        saved = client.put(
+            "/api/settings",
+            json={
+                "base_url": local,
+                "model": "mock-model",
+                "mock": False,
+                "locale": "es",
+                "mode": "full",
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["local_model"] is True
+        assert saved.json()["api_key_required"] is False
+
+        response = client.post("/api/sessions", json={"input_text": _sample()})
+        assert response.status_code == 200, response.text
+        assert response.json()["draft"]["body"] == "Cuerpo del borrador real."
+        assert provider.requests
+        assert all(request.get("authorization") is None for request in provider.requests)
+
+
+def test_remote_settings_still_require_api_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("GUIAAGENT_HOME", str(tmp_path))
+    monkeypatch.setattr(api_module, "get_api_key", lambda: None)
+
+    with TestClient(app) as client:
+        response = client.put(
+            "/api/settings",
+            json={
+                "base_url": "https://api.openai.com/v1",
+                "model": "gpt-4o-mini",
+                "mock": False,
+                "locale": "es",
+                "mode": "full",
+            },
+        )
+        assert response.status_code == 400
+        assert "API key" in response.json()["detail"]
+
+
 def test_real_provider_http_error_returns_502_and_marks_session_error(client, provider):
     provider.mode = "http_error"
 

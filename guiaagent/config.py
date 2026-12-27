@@ -7,6 +7,7 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import keyring
 
@@ -37,6 +38,27 @@ def config_path() -> Path:
     return home_dir() / "config.json"
 
 
+def is_local_base_url(base_url: str | None) -> bool:
+    """True for loopback HTTP endpoints, which can run without an API key.
+
+    Local model servers such as Ollama or LM Studio commonly sit on
+    http://127.0.0.1:port/v1. We deliberately do not treat arbitrary LAN
+    hosts as keyless; that would make it easier to accidentally send requests
+    to someone else's endpoint.
+    """
+
+    if not base_url:
+        return False
+    try:
+        parsed = urlparse(base_url.strip())
+    except ValueError:
+        return False
+    if parsed.scheme != "http":
+        return False
+    host = parsed.hostname or ""
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
 def db_path() -> Path:
     return home_dir() / "guiaagent.db"
 
@@ -57,8 +79,13 @@ def load_settings() -> Settings:
     known = Settings.__dataclass_fields__.keys()
     settings = Settings(**{k: v for k, v in raw.items() if k in known})
 
-    # A live mode without a credential is worse than an obvious demo mode.
-    if not settings.mock and not get_api_key():
+    # A live mode without a credential is worse than an obvious demo mode,
+    # except for loopback endpoints where the local model server may not use one.
+    if (
+        not settings.mock
+        and not get_api_key()
+        and not is_local_base_url(settings.base_url)
+    ):
         settings.mock = True
     return settings
 
@@ -98,4 +125,6 @@ def set_api_key(api_key: str | None) -> None:
 def public_settings(settings: Settings) -> dict[str, Any]:
     data = asdict(settings)
     data["has_api_key"] = bool(get_api_key())
+    data["local_model"] = is_local_base_url(settings.base_url)
+    data["api_key_required"] = not settings.mock and not data["local_model"]
     return data

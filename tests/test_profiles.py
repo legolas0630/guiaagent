@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from guiaagent import config
 from guiaagent.api import app
 
 
@@ -79,3 +80,34 @@ def test_settings_accepts_agents_and_lite_alias(tmp_path, monkeypatch):
         assert _set_profile(client, "agents")["mode"] == "agents"
         assert _set_profile(client, "core")["mode"] == "lite"
         assert _set_profile(client, "lite")["mode"] == "lite"
+
+
+def test_local_base_url_is_keyless_and_remote_is_not(tmp_path, monkeypatch):
+    monkeypatch.setenv("GUIAAGENT_HOME", str(tmp_path))
+    monkeypatch.setattr(config, "get_api_key", lambda: None)
+
+    assert config.is_local_base_url("http://127.0.0.1:11434/v1")
+    assert config.is_local_base_url("http://localhost:1234/v1")
+    assert config.is_local_base_url("http://[::1]:11434/v1")
+    assert not config.is_local_base_url("https://api.openai.com/v1")
+    assert not config.is_local_base_url("http://192.168.1.20:11434/v1")
+
+    config.save_settings(
+        config.Settings(
+            base_url="http://127.0.0.1:11434/v1",
+            model="llama3.2",
+            mock=False,
+            mode="full",
+        )
+    )
+    assert config.load_settings().mock is False
+
+    config.save_settings(
+        config.Settings(
+            base_url="https://api.openai.com/v1",
+            model="gpt-4o-mini",
+            mock=False,
+            mode="full",
+        )
+    )
+    assert config.load_settings().mock is True

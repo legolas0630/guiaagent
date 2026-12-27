@@ -34,6 +34,7 @@ tree on `main`, not a plan.
 | Session duplicate: copy draft, revisions, quote options, and follow-up into a new editable session | Working |
 | Session rename: update the title without losing unsaved draft edits | Working |
 | Capability profiles: Lite/Core, Agents, and Full gate features in API and UI | Working |
+| Local models: keyless loopback OpenAI-compatible endpoints (Ollama/LM Studio style) | Working, covered by provider tests |
 | Write decisions audit: timestamped approve/reject history with run context | Working |
 | Per-file write approval: agent writes are staged with a diff; approve/reject each file | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
@@ -48,7 +49,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **140 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **144 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
@@ -73,10 +74,15 @@ tree on `main`, not a plan.
   while still running the draft workflow; Agents allows agents and the audit but
   blocks MCP; Full allows MCP. `/api/bootstrap` exposes the active profile and
   enabled features.
+- Local-model checks: a loopback OpenAI-compatible server works with no API key;
+  `/api/settings` reports `local_model: true` and `api_key_required: false`;
+  remote HTTPS still requires a key. The local preset fills the Ollama URL and
+  leaves the key blank.
 - Frozen-build smoke test: a Windows PyInstaller onedir build ran `--help`,
-  served Lite UI/API, returned 403 for `/api/agents`, and handled session
-  create/draft. Linux builds, clean machines, signing, and installers are not
-  yet verified.
+  served Lite UI/API, returned 403 for `/api/agents`, handled session
+  create/draft, and completed a real (mock-provider) local-model request with
+  no API key using a loopback base URL. Linux builds, clean machines, signing,
+  and installers are not yet verified.
 
 ## How to reproduce
 

@@ -1011,6 +1011,16 @@ button:disabled {
   margin-top: 20px;
 }
 
+.settings-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-note code {
+  color: var(--foreground);
+}
+
 .skip-link {
   position: absolute;
   top: -80px;

@@ -90,6 +90,8 @@ const els = {
   mockToggle: $("#mockToggle"),
   testSettings: $("#testSettings"),
   saveSettings: $("#saveSettings"),
+  localPreset: $("#localPreset"),
+  localModelNote: $("#localModelNote"),
   settingsMessage: $("#settingsMessage"),
   agentLabel: $("#agentLabel"),
   templateLabel: $("#templateLabel"),
@@ -200,6 +202,9 @@ const I18N = {
     activityApproved: "Aprobación",
     copied: "Borrador copiado.",
     settingsSaved: "Ajustes guardados.",
+    localPreset: "Predefinido local (Ollama)",
+    localPresetSaved: "Presupuesto local listo. Revisa la URL y el modelo.",
+    localModelNote: "Para Ollama/LM Studio usa algo como http://127.0.0.1:11434/v1 y deja la clave vacía.",
     draftLoaded: "Borrador cargado. Edítalo y guarda cuando quieras.",
     exported: "Exportación descargada.",
     exportJson: "Exportar JSON",
@@ -366,6 +371,9 @@ const I18N = {
     activityApproved: "Approval",
     copied: "Draft copied.",
     settingsSaved: "Settings saved.",
+    localPreset: "Local preset (Ollama)",
+    localPresetSaved: "Local preset ready. Check the URL and model.",
+    localModelNote: "For Ollama/LM Studio, use something like http://127.0.0.1:11434/v1 and leave the key blank.",
     draftLoaded: "Draft loaded. Edit it and save whenever you like.",
     exported: "Export downloaded.",
     exportJson: "Export JSON",
@@ -1398,6 +1406,14 @@ async function saveSettings() {
   }
 }
 
+function applyLocalPreset() {
+  els.baseUrl.value = "http://127.0.0.1:11434/v1";
+  if (!els.model.value.trim()) els.model.value = "llama3.2";
+  els.apiKey.value = "";
+  els.mockToggle.checked = false;
+  els.settingsMessage.textContent = t("localPresetSaved");
+}
+
 async function testSettings() {
   els.settingsMessage.textContent = "…";
   try {
@@ -1424,6 +1440,7 @@ function bindEvents() {
     if (event.target === els.settingsModal) closeSettings();
   });
   els.saveSettings.addEventListener("click", saveSettings);
+  els.localPreset.addEventListener("click", applyLocalPreset);
   els.testSettings.addEventListener("click", testSettings);
   els.copyBtn.addEventListener("click", copyDraft);
   els.saveBtn.addEventListener("click", saveDraft);

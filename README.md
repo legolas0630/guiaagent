@@ -32,6 +32,12 @@ Full adds MCP servers. Choose one in **Settings → Mode** or start with
 `guiaagent serve --profile agents` (`lite`, `agents`, or `full`). The API and
 UI use the same profile, so a disabled feature is not merely hidden.
 
+Local models work with loopback OpenAI-compatible servers. For Ollama, use a
+base URL like `http://127.0.0.1:11434/v1` and leave the API key blank; the
+**Local preset (Ollama)** button fills the URL and unchecks demo mode. LM Studio
+or another server may use a different port, so edit the URL/model. Only
+loopback HTTP endpoints are keyless; remote endpoints still require a key.
+
 Open the URL it prints (usually `http://127.0.0.1:8765`).
 
 The app starts in **Demo mode**: it uses deterministic mock extraction and draft

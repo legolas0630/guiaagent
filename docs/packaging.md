@@ -100,6 +100,11 @@ Recommended shape:
 
 The API and UI use the same profile. `--lite` remains a shorthand for `lite`.
 
+Local models: loopback HTTP endpoints (`localhost`, `127.0.0.1`, `::1`) can be
+used without an API key, so desktop builds can call Ollama/LM Studio-style local
+servers. Remote endpoints still require a key. The settings UI has a local
+preset and exposes `local_model` / `api_key_required`.
+
 ## Frozen builds
 
 `packaging/guiaagent.spec` is a PyInstaller onedir entry point. Build on the

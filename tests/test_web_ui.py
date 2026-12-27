@@ -224,6 +224,19 @@ def test_profile_selector_is_wired():
     assert "Full + MCP" in html
 
 
+def test_local_model_preset_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="localPreset"' in html, page
+        assert 'id="localModelNote"' in html, page
+    js = read("app.js")
+    assert "applyLocalPreset" in js
+    assert "localPresetSaved" in js
+    assert "localModelNote" in js
+    assert "127.0.0.1:11434/v1" in js
+    assert ".settings-note" in read("styles.css")
+
+
 def test_write_audit_is_wired():
     html = read("agents.html")
     assert 'id="refreshAudit"' in html

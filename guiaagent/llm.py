@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from .config import Settings, get_api_key
+from .config import Settings, get_api_key, is_local_base_url
 
 
 class LLMError(RuntimeError):
@@ -42,8 +42,11 @@ def _post_chat(
     if settings.mock:
         raise LLMError("Demo mode is enabled; connect a model or enable live mode.")
     api_key = get_api_key()
-    if not api_key:
-        raise LLMError("No API key configured. Add one in Settings or enable demo mode.")
+    if not api_key and not is_local_base_url(settings.base_url):
+        raise LLMError(
+            "No API key configured. Add one in Settings, use a local "
+            "localhost/127.0.0.1 endpoint without a key, or enable demo mode."
+        )
 
     url = settings.base_url.rstrip("/") + "/chat/completions"
     payload: dict[str, Any] = {
@@ -56,10 +59,9 @@ def _post_chat(
         payload["tools"] = tools
         payload["tool_choice"] = "auto"
 
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
 
     try:
         response = httpx.post(

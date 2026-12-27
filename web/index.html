@@ -12,7 +12,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141413'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='34' fill='%23f4ecd9' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="/styles.css?v=25" />
+    <link rel="stylesheet" href="/styles.css?v=26" />
   </head>
   <body>
     <div class="backdrop" aria-hidden="true">
@@ -351,17 +351,22 @@
           <button id="closeSettings" class="ghost" type="button" data-i18n="close">Close</button>
         </div>
         <p class="muted" data-i18n="settingsIntro">
-          Tu clave se guarda en el almacén seguro del sistema. Demo mode no necesita clave.
-        </p>
+                  Tu clave se guarda en el almacén seguro del sistema. Los modelos locales
+                  en localhost/127.0.0.1 pueden funcionar sin clave.
+                </p>
 
-        <label for="baseUrl" data-i18n="baseUrl">Base URL</label>
-        <input id="baseUrl" type="url" spellcheck="false" />
+                <label for="baseUrl" data-i18n="baseUrl">Base URL</label>
+                <input id="baseUrl" type="url" spellcheck="false" />
 
-        <label for="model" data-i18n="model">Modelo</label>
-        <input id="model" type="text" spellcheck="false" />
+                <label for="model" data-i18n="model">Modelo</label>
+                <input id="model" type="text" spellcheck="false" />
 
-        <label for="apiKey" data-i18n="apiKey">API key</label>
-        <input id="apiKey" type="password" autocomplete="off" data-i18n-placeholder="apiKeyPlaceholder" placeholder="No configurada" />
+                <label for="apiKey" data-i18n="apiKey">API key</label>
+                <input id="apiKey" type="password" autocomplete="off" data-i18n-placeholder="apiKeyPlaceholder" placeholder="No configurada" />
+                <p id="localModelNote" class="settings-note" data-i18n="localModelNote">
+                          Para Ollama/LM Studio usa algo como http://127.0.0.1:11434/v1
+                          y deja la clave vacía.
+                        </p>
 
         <label for="localeSelect" data-i18n="outputLanguage">Idioma de salida</label>
         <select id="localeSelect">
@@ -382,14 +387,15 @@
         </label>
 
         <div class="row">
-          <button id="testSettings" class="ghost" type="button" data-i18n="test">Probar conexión</button>
-          <button id="saveSettings" class="primary" type="button" data-i18n="saveSettings">Guardar</button>
-        </div>
+                  <button id="localPreset" class="ghost" type="button" data-i18n="localPreset">Local preset (Ollama)</button>
+                  <button id="testSettings" class="ghost" type="button" data-i18n="test">Probar conexión</button>
+                  <button id="saveSettings" class="primary" type="button" data-i18n="saveSettings">Guardar</button>
+                </div>
         <p id="settingsMessage" class="muted" aria-live="polite"></p>
       </div>
     </div>
 
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=31"></script>
+    <script src="/app.js?v=32"></script>
   </body>
 </html>
