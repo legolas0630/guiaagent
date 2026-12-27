@@ -99,17 +99,27 @@ and add the base URL, model, and API key. The key goes to the OS keyring.
 - **Demo context use is narrow.** Demo mode reads context files only to fill
   budget/deadline gaps and to list them in the draft; richer semantic use of
   document bodies needs a real model.
-- **No desktop shell.** The web UI is served over loopback and is deliberately
-  shell-agnostic; Tauri/Electron packaging is future work.
+- **No desktop shell yet.** A PyInstaller onedir spec and Windows smoke-tested
+  build exist; Linux builds, clean-machine tests, installers, and signing remain.
+- **No true lazy module loading.** Profiles gate capabilities in the API/UI,
+  but the same application still imports its modules. Measured on this machine,
+  importing the full API took about 1.09s, while `runner` and `mcp` added only
+  ~1.8ms combined; core dependencies (httpx/pydantic/keyring) dominate. Lazy
+  loading is therefore not worth the routing complexity yet. Revisit if optional
+  modules become genuinely heavy (local models, document parsers, browser
+  automation).
 - **Single-user, local-only.** No auth, no multi-tenant data, no remote sync.
-- **Writes are coarse.** Approval gates exist, but there is no diff preview or
-  per-file approval granularity yet.
-- **Docs are single-file.** README plus two new docs; no per-module API docs.
+- **Writes are approval-gated, not a general workflow engine.** Per-file writes,
+  diffs, reasons, and an audit exist, but this is not a full enterprise automation
+  or integration bus.
+- **Docs are spread across README/status/roadmap/packaging**, not per-module API
+  references.
 
 ## Next
 
 Milestone 7 added 16 extraction/draft fixtures runnable in demo mode and a
-local-mock real-provider suite, including the agent tool loop. Packaging and
-the `guiaagent-lite` launcher are now covered by tests. The next highest-value
-step is a live external provider check with a real key, then more workflow
-features.
+local-mock real-provider suite, including the agent tool loop. Capability
+profiles, a Linux launcher, and a Windows PyInstaller onedir smoke test are now
+in place. The next highest-value steps are a live external provider check with
+a real key and a Linux/clean-machine build. Lazy module loading is deliberately
+deferred unless optional modules become heavy.
