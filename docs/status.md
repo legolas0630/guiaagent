@@ -63,6 +63,10 @@ tree on `main`, not a plan.
   close, focus on `#sessionTitle` after a new run, `lang="en"` after switching
   languages, translated labels, zero console errors on a clean full-mode agents
   load, no horizontal overflow at 390px.
+- Headless browser checks (session management): duplicate creates a
+  “Copy of ...” session with the draft intact and updates history; rename via
+  a stubbed prompt changes the header and history while the draft body stays
+  “Draft body”; messages are localized.
 
 ## How to reproduce
 
