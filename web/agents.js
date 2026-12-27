@@ -42,6 +42,7 @@ const els = {
   cancelRun: $("#cancelRun"),
   runTranscript: $("#runTranscript"),
   pendingWrites: $("#pendingWrites"),
+  downloadRunBtn: $("#downloadRunBtn"),
   refreshHistory: $("#refreshHistory"),
   runHistory: $("#runHistory"),
   agentsStatus: $("#agentsStatus"),
@@ -55,6 +56,7 @@ let agents = [];
 let mcpServers = [];
 let lastRuns = [];
 let activeRunId = null;
+let activeRun = null;
 let settings = { mode: "full" };
 
 function escapeHtml(value) {
@@ -331,6 +333,8 @@ function openRunModal(agentId, trigger = null) {
   els.pendingWrites.innerHTML = "";
   els.runMessage.textContent = "";
   els.runHistory.innerHTML = "";
+  activeRun = null;
+  if (els.downloadRunBtn) els.downloadRunBtn.classList.add("hidden");
   loadRunHistory(agent.id);
   GuiaModal.open(els.runModal, trigger);
 }
@@ -419,7 +423,9 @@ async function loadRunHistory(agentId) {
 }
 
 function showRunTranscript(run) {
+  activeRun = run;
   activeRunId = run.id;
+  if (els.downloadRunBtn) els.downloadRunBtn.classList.remove("hidden");
   const transcript = formatTranscript(run.transcript) || "No transcript.";
   const steps = formatSteps(run.steps);
   els.runMessage.textContent = `Past run · ${run.status || ""} · ${run.step_count ?? 0} steps · ${run.tool_count ?? 0} tools · ${run.created_at || ""}`;
@@ -547,6 +553,38 @@ async function downloadAudit() {
   }
 }
 
+function downloadRunTranscript() {
+  if (!activeRun) return;
+  const transcript = formatTranscript(activeRun.transcript) || "";
+  const steps = formatSteps(activeRun.steps);
+  const body = [
+    `# Agent run ${activeRun.id}`,
+    "",
+    `- Status: ${activeRun.status || ""}`,
+    `- Created: ${activeRun.created_at || ""}`,
+    `- Request: ${activeRun.message || ""}`,
+    `- Response: ${activeRun.response || ""}`,
+    "",
+    "## Transcript",
+    "",
+    transcript || "No transcript.",
+    "",
+    "## Steps",
+    "",
+    steps || "No steps.",
+    "",
+  ].join("\n");
+  const blob = new Blob([body], { type: "text/markdown" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `guiaagent-run-${activeRun.id}.md`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 async function submitRun(event) {
   event.preventDefault();
   const message = els.runMessage.value.trim();
@@ -653,6 +691,7 @@ function bindEvents() {
   els.refreshHistory.addEventListener("click", () => loadRunHistory(els.runAgentId.value));
   els.refreshAudit.addEventListener("click", loadWriteAudit);
   els.exportAuditBtn.addEventListener("click", downloadAudit);
+  els.downloadRunBtn.addEventListener("click", downloadRunTranscript);
   els.runHistory.addEventListener("click", (event) => {
     const row = event.target.closest("[data-history]");
     if (!row) return;

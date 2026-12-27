@@ -73,6 +73,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Audit export: `GET /api/write-decisions/export` returns a versioned JSON
   snapshot with `schema`, `generated_at`, `count`, and all decisions; the
   Agents page adds Download audit JSON.
+- Run transcript export: the agent run modal downloads a Markdown report with
+  status, timestamps, request, response, transcript, and step-level tool
+  results/writes.
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.

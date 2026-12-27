@@ -192,6 +192,16 @@ def test_import_backup_is_wired():
     assert "sessionsReplaced" in js
 
 
+def test_run_transcript_export_is_wired():
+    html = read("agents.html")
+    assert 'id="downloadRunBtn"' in html
+    js = read("agents.js")
+    assert "downloadRunTranscript" in js
+    assert "activeRun" in js
+    assert "guiaagent-run-" in js
+    assert "text/markdown" in js
+
+
 def test_write_audit_is_wired():
     html = read("agents.html")
     assert 'id="refreshAudit"' in html
