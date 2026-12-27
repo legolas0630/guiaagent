@@ -43,6 +43,7 @@ tree on `main`, not a plan.
 | MCP stdio and HTTP | Implemented and tested with a local fake server |
 | Packaging (wheel bundles `web/`) and Windows `start.bat` / `start-lite.bat` | Implemented; installed wheel and `guiaagent-lite` are covered by packaging/launch tests |
 | PyInstaller onedir spec | Built and smoke-tested on Windows; Linux/clean-machine/installer/signing still unverified |
+| CI build matrix | Workflow defined for Windows/Ubuntu artifacts; not run/verified in this environment |
 | Keyboard/responsive a11y pass on workflow and agents pages | Done, with regression tests |
 | Accessibility/focus pass: labelled controls, live regions, focus return on modal close, focus to result, 44px touch targets | Done, with regression tests and headless browser checks |
 | Bounded read-only workflow context files (up to 8, 20k chars/file, 30k/run, traversal-blocked) | Working, covered by tests; demo fills open budget/deadline fields |

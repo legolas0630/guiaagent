@@ -126,6 +126,14 @@ Windows Defender/SmartScreen, Linux builds, code signing, and installers are
 still unverified. Prefer onedir first; onefile starts slower and triggers more
 antivirus friction.
 
+## CI builds
+
+`.github/workflows/build.yml` builds Windows and Ubuntu on-demand or on `v*`
+tags, runs the exe/binary `--help` smoke test, and uploads the onedir folder as
+an artifact. The Linux job is the practical way to produce a Linux build without
+cross-compiling from Windows; it is not verified in this environment until the
+workflow runs.
+
 ### Minimal Tauri/Electron sketch
 
 - Main process: spawn `guiaagent serve --no-browser --port <port>` with

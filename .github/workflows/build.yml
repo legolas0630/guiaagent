@@ -1,0 +1,43 @@
+name: build-desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - windows-latest
+          - ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Build PyInstaller onedir
+        run: uv run --with pyinstaller pyinstaller --noconfirm --clean --distpath dist-exe --workpath build-exe packaging/guiaagent.spec
+
+      - name: Smoke test Windows
+        if: runner.os == 'Windows'
+        run: dist-exe/guiaagent/guiaagent.exe --help
+
+      - name: Smoke test Linux
+        if: runner.os == 'Linux'
+        run: ./dist-exe/guiaagent/guiaagent --help
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guiaagent-${{ matrix.os }}
+          path: dist-exe/guiaagent
+          if-no-files-found: error
