@@ -99,7 +99,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   gating, session create/draft, keyless local-model request). Installers/signing/
   clean-machine builds remain future work.
 - CI build workflow: `.github/workflows/build.yml` builds Windows/Ubuntu on
-  demand or version tags, smoke-tests the artifact, and uploads it.
+  demand or version tags, smoke-tests the artifact, and uploads it. The Ubuntu
+  job now runs a functional Linux smoke test and uploads a tarball with the
+  executable bit intact; the run passed.
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.

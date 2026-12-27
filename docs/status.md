@@ -42,8 +42,8 @@ tree on `main`, not a plan.
 | Agent/MCP UI hidden in Lite mode; API rejects management | Working |
 | MCP stdio and HTTP | Implemented and tested with a local fake server |
 | Packaging (wheel bundles `web/`) and Windows `start.bat` / `start-lite.bat` | Implemented; installed wheel and `guiaagent-lite` are covered by packaging/launch tests |
-| PyInstaller onedir spec | Built and smoke-tested on Windows; Linux/clean-machine/installer/signing still unverified |
-| CI build matrix | Workflow defined for Windows/Ubuntu artifacts; not run/verified in this environment |
+| PyInstaller onedir spec | Built and smoke-tested on Windows; Linux CI smoke-tested; clean-machine/installer/signing still unverified |
+| CI build matrix | GitHub Actions passed for Windows/Ubuntu; Linux smoke test and tarball verified |
 | Keyboard/responsive a11y pass on workflow and agents pages | Done, with regression tests |
 | Accessibility/focus pass: labelled controls, live regions, focus return on modal close, focus to result, 44px touch targets | Done, with regression tests and headless browser checks |
 | Bounded read-only workflow context files (up to 8, 20k chars/file, 30k/run, traversal-blocked) | Working, covered by tests; demo fills open budget/deadline fields |
@@ -84,6 +84,10 @@ tree on `main`, not a plan.
   create/draft, and completed a real (mock-provider) local-model request with
   no API key using a loopback base URL. Linux builds, clean machines, signing,
   and installers are not yet verified.
+- GitHub Actions run `52083297107` passed for Windows and Ubuntu. The Ubuntu
+  job ran the functional Linux smoke test (`agents` profile, MCP 403, session
+  and draft ready) and produced `guiaagent-linux-x86_64.tar.gz` with the
+  executable bit preserved.
 
 ## How to reproduce
 

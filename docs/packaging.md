@@ -130,9 +130,11 @@ antivirus friction.
 
 `.github/workflows/build.yml` builds Windows and Ubuntu on-demand or on `v*`
 tags, runs the exe/binary `--help` smoke test, and uploads the onedir folder as
-an artifact. The Linux job is the practical way to produce a Linux build without
-cross-compiling from Windows; it is not verified in this environment until the
-workflow runs.
+an artifact. The Linux job also runs `scripts/smoke-linux.sh`, which starts the
+Linux binary, checks the agents profile and MCP 403 gate, and creates a session
+with a draft; it uploads a tarball that preserves the executable bit. A test run
+passed on Ubuntu (`Linux smoke OK: agents profile, MCP blocked, session/draft
+ready`).
 
 ### Minimal Tauri/Electron sketch
 
