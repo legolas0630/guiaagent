@@ -16,10 +16,15 @@ from . import db
 from .api import app
 from .config import load_settings, public_settings, save_settings
 from .evals import run_evals
+from .features import VALID_PROFILES
 from .workflow import run_workflow
 
 
 def _serve(args: argparse.Namespace, *, lite: bool = False) -> None:
+    if lite or getattr(args, "profile", None):
+        settings = load_settings()
+        settings.mode = "lite" if lite else args.profile
+        save_settings(settings)
     host = args.host
     port = args.port
     url = f"http://{host}:{port}/lite.html" if lite else f"http://{host}:{port}"
@@ -111,6 +116,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--no-browser", action="store_true")
     serve.add_argument("--lite", action="store_true", help="Start in barebones mode.")
+    serve.add_argument(
+        "--profile",
+        choices=VALID_PROFILES,
+        default=None,
+        help="Start with a capability profile: lite, agents, or full.",
+    )
     serve.set_defaults(func=lambda args: _serve_lite(args) if args.lite else _serve(args))
 
     run = sub.add_parser("run", help="Run one request in demo mode and print JSON.")

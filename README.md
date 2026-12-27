@@ -26,6 +26,12 @@ Lite/barebones: `uv run guiaagent-lite` (opens `/lite.html`), or
 quick-start page; `start.bat lite` also works. The full harness opens
 `http://127.0.0.1:8765/`.
 
+Profiles: Lite/Core is the guided workflow without agents/MCP; Agents adds
+custom agents, tool loops, write approvals, run history, and the write audit;
+Full adds MCP servers. Choose one in **Settings → Mode** or start with
+`guiaagent serve --profile agents` (`lite`, `agents`, or `full`). The API and
+UI use the same profile, so a disabled feature is not merely hidden.
+
 Open the URL it prints (usually `http://127.0.0.1:8765`).
 
 The app starts in **Demo mode**: it uses deterministic mock extraction and draft

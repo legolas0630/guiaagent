@@ -33,6 +33,11 @@ and quality tooling.
   optional note, save the result, and copy it.
 - [x] Quote options: generate three tiers with scope, scaled investment,
   timeline, and next steps, stored on the session.
+- [x] Capability profiles: Lite/Core, Agents, and Full gate agent/MCP/audit
+  capabilities in the API and UI, with `/api/bootstrap` and CLI/profile
+  switching.
+- [x] PyInstaller onedir packaging skeleton with a Windows smoke test; Linux
+  and installer/signing work remains.
 
 ## Next (v0.2)
 
@@ -74,6 +79,7 @@ and quality tooling.
 | 5 | UI accessibility/responsive pass on workflow and agents pages, including focus return and live regions | Done | `web/modal.js`, `web/app.js`, `web/index.html`, `web/lite.html`, `web/agents.js`, `web/styles.css`, `tests/test_web_ui.py` |
 | 6 | Docs/roadmap/status and a concise CHANGELOG | Done | `CHANGELOG.md`, `docs/status.md`, `docs/roadmap.md` |
 | 7 | Extraction/draft eval fixtures runnable in demo mode, with demo fixes they exposed | Done | `guiaagent/evals.py`, `guiaagent/workflow.py`, `guiaagent/cli.py`, `tests/test_evals.py` |
+| 8 | Capability profiles (Lite/Core, Agents, Full), `/api/bootstrap`, Linux launchers, and a PyInstaller onedir skeleton | Done, with Windows smoke test | `guiaagent/features.py`, `guiaagent/api.py`, `guiaagent/cli.py`, `packaging/guiaagent.spec`, `start.sh`, `start-lite.sh`, `tests/test_profiles.py` |
 
 ## How to check a milestone
 

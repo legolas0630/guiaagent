@@ -33,6 +33,7 @@ tree on `main`, not a plan.
 | Workspace backup: export/import custom templates and memories with sessions | Working |
 | Session duplicate: copy draft, revisions, quote options, and follow-up into a new editable session | Working |
 | Session rename: update the title without losing unsaved draft edits | Working |
+| Capability profiles: Lite/Core, Agents, and Full gate features in API and UI | Working |
 | Write decisions audit: timestamped approve/reject history with run context | Working |
 | Per-file write approval: agent writes are staged with a diff; approve/reject each file | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
@@ -40,13 +41,14 @@ tree on `main`, not a plan.
 | Agent/MCP UI hidden in Lite mode; API rejects management | Working |
 | MCP stdio and HTTP | Implemented and tested with a local fake server |
 | Packaging (wheel bundles `web/`) and Windows `start.bat` / `start-lite.bat` | Implemented; installed wheel and `guiaagent-lite` are covered by packaging/launch tests |
+| PyInstaller onedir spec | Built and smoke-tested on Windows; Linux/clean-machine/installer/signing still unverified |
 | Keyboard/responsive a11y pass on workflow and agents pages | Done, with regression tests |
 | Accessibility/focus pass: labelled controls, live regions, focus return on modal close, focus to result, 44px touch targets | Done, with regression tests and headless browser checks |
 | Bounded read-only workflow context files (up to 8, 20k chars/file, 30k/run, traversal-blocked) | Working, covered by tests; demo fills open budget/deadline fields |
 
 ## Verification
 
-- `uv run pytest -q`: **134 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **140 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.
@@ -67,6 +69,14 @@ tree on `main`, not a plan.
   “Copy of ...” session with the draft intact and updates history; rename via
   a stubbed prompt changes the header and history while the draft body stays
   “Draft body”; messages are localized.
+- Capability/profile checks: Lite returns 403 for agent/MCP/write-audit routes
+  while still running the draft workflow; Agents allows agents and the audit but
+  blocks MCP; Full allows MCP. `/api/bootstrap` exposes the active profile and
+  enabled features.
+- Frozen-build smoke test: a Windows PyInstaller onedir build ran `--help`,
+  served Lite UI/API, returned 403 for `/api/agents`, and handled session
+  create/draft. Linux builds, clean machines, signing, and installers are not
+  yet verified.
 
 ## How to reproduce
 

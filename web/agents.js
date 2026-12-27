@@ -85,16 +85,19 @@ async function api(path, options = {}) {
 }
 
 function updateMode() {
-  const mode = settings.mode === "lite" ? "Lite" : "Full";
-  els.modeBadge.textContent = mode;
-  els.liteBanner.classList.toggle("hidden", mode !== "lite");
+  const profile = settings.mode || "lite";
+  const labels = { lite: "Lite / Core", agents: "Agents", full: "Full" };
+  els.modeBadge.textContent = labels[profile] || "Lite / Core";
+  els.liteBanner.classList.toggle("hidden", profile !== "lite");
+  const mcpAdmin = document.querySelector(".mcp-admin");
+  if (mcpAdmin) mcpAdmin.hidden = profile !== "full";
 }
 
 async function loadSettings() {
   try {
     settings = await api("/api/settings");
   } catch {
-    settings = { mode: "full" };
+    settings = { mode: "lite" };
   }
   updateMode();
 }
@@ -733,7 +736,15 @@ function bindEvents() {
 async function init() {
   bindEvents();
   await loadSettings();
-  await Promise.all([loadAgents(), loadMcp()]);
+  const agentsEnabled = settings.mode === "agents" || settings.mode === "full";
+  if (!agentsEnabled) {
+    els.agentGrid.innerHTML =
+      '<p class="muted">Core mode is active. Agents and MCP are disabled in this profile. Switch to Agents or Full in Settings to enable them.</p>';
+    return;
+  }
+  const loads = [loadAgents()];
+  if (settings.mode === "full") loads.push(loadMcp());
+  await Promise.all(loads);
   await loadWriteAudit();
 }
 

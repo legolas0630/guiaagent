@@ -4,6 +4,8 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+dist-exe/
+build-exe/
 .env
 *.log
 data/

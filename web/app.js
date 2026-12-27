@@ -490,15 +490,16 @@ function applyStaticTexts() {
 }
 
 function updateModeBadge() {
-  const lite = state.settings?.mode === "lite";
-  const mode = lite ? "Lite" : "Full";
+  const profile = state.settings?.mode || "lite";
+  const labels = { lite: "Lite / Core", agents: "Agents", full: "Full" };
   const modeKind = state.settings?.mock ? "Demo" : "Live";
-  els.modeBadge.textContent = `${mode} · ${modeKind}`;
+  const agentsEnabled = profile === "agents" || profile === "full";
+  els.modeBadge.textContent = `${labels[profile] || "Lite / Core"} · ${modeKind}`;
   const agentsLink = document.querySelector(".nav-link");
-  if (agentsLink) agentsLink.style.display = lite ? "none" : "";
-  if (els.agentLabel) els.agentLabel.hidden = lite;
-  if (els.agentSelect) els.agentSelect.hidden = lite;
-  if (els.liteNote) els.liteNote.hidden = !lite;
+  if (agentsLink) agentsLink.style.display = agentsEnabled ? "" : "none";
+  if (els.agentLabel) els.agentLabel.hidden = !agentsEnabled;
+  if (els.agentSelect) els.agentSelect.hidden = !agentsEnabled;
+  if (els.liteNote) els.liteNote.hidden = profile !== "lite";
 }
 
 async function loadAgents() {
@@ -1388,7 +1389,9 @@ async function saveSettings() {
       body: payload,
     });
     updateModeBadge();
-    if (hasAgentSelect && state.settings.mode === "full") await loadAgents();
+    if (hasAgentSelect && (state.settings?.mode === "agents" || state.settings?.mode === "full")) {
+      await loadAgents();
+    }
     els.settingsMessage.textContent = t("settingsSaved");
   } catch (error) {
     els.settingsMessage.textContent = error.message;

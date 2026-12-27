@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import db
+from .features import capabilities, feature_list, normalize_profile
 from .agents import (
     AgentImportError,
     ensure_presets,
@@ -187,14 +188,37 @@ def _slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "agent"
 
 
-def _ensure_full(action: str) -> None:
-    if load_settings().mode != "full":
-        raise HTTPException(status_code=403, detail=f"{action} requires full mode.")
+def _ensure_capability(capability: str, action: str) -> None:
+    profile = load_settings().mode
+    if capability not in capabilities(profile):
+        raise HTTPException(
+            status_code=403,
+            detail=f"{action} requires the {capability} capability ({profile} profile).",
+        )
+
+
+def _ensure_agents(action: str) -> None:
+    _ensure_capability("agents", action)
+
+
+def _ensure_mcp(action: str) -> None:
+    _ensure_capability("mcp", action)
 
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "guiaagent"}
+
+
+@app.get("/api/bootstrap")
+def bootstrap() -> dict[str, Any]:
+    settings = load_settings()
+    return {
+        "profile": settings.mode,
+        "capabilities": sorted(capabilities(settings.mode)),
+        "features": feature_list(settings.mode),
+        "settings": public_settings(settings),
+    }
 
 
 @app.get("/api/settings")
@@ -209,7 +233,7 @@ def put_settings(payload: SettingsIn) -> dict[str, Any]:
     settings.model = payload.model.strip() or settings.model
     settings.mock = payload.mock
     settings.locale = _locale(payload.locale)
-    settings.mode = payload.mode if payload.mode in {"full", "lite"} else settings.mode
+    settings.mode = normalize_profile(payload.mode)
 
     if payload.api_key:
         set_api_key(payload.api_key)
@@ -759,14 +783,14 @@ def create_quote_options(session_id: str, payload: QuoteOptionsIn) -> dict[str, 
 
 @app.get("/api/agents")
 def list_agents() -> list[dict[str, Any]]:
-    _ensure_full("Agent management")
+    _ensure_agents("Agent management")
     ensure_presets()
     return db.list_agents()
 
 
 @app.post("/api/agents")
 def create_agent(payload: AgentIn) -> dict[str, Any]:
-    _ensure_full("Agent management")
+    _ensure_agents("Agent management")
     slug = payload.slug or _slugify(payload.name)
     try:
         return db.create_agent(
@@ -791,7 +815,7 @@ class AgentImportIn(BaseModel):
 def export_agents() -> dict[str, Any]:
     """Export custom agents as a portable JSON bundle (presets ship with the app)."""
 
-    _ensure_full("Agent export")
+    _ensure_agents("Agent export")
     ensure_presets()
     custom = [agent for agent in db.list_agents() if not agent["is_preset"]]
     return export_agents_bundle(custom)
@@ -799,7 +823,7 @@ def export_agents() -> dict[str, Any]:
 
 @app.get("/api/agents/{agent_id}/export")
 def export_agent(agent_id: str) -> dict[str, Any]:
-    _ensure_full("Agent export")
+    _ensure_agents("Agent export")
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found.")
@@ -810,7 +834,7 @@ def export_agent(agent_id: str) -> dict[str, Any]:
 def import_agents(payload: AgentImportIn) -> dict[str, Any]:
     """Import one agent or a bundle, validating every tool and MCP ID first."""
 
-    _ensure_full("Agent import")
+    _ensure_agents("Agent import")
     body = payload.payload
     overwrite = payload.overwrite or bool(body.get("overwrite"))
 
@@ -861,7 +885,7 @@ def import_agents(payload: AgentImportIn) -> dict[str, Any]:
 
 @app.patch("/api/agents/{agent_id}")
 def update_agent(agent_id: str, payload: AgentIn) -> dict[str, Any]:
-    _ensure_full("Agent management")
+    _ensure_agents("Agent management")
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found.")
@@ -882,7 +906,7 @@ def update_agent(agent_id: str, payload: AgentIn) -> dict[str, Any]:
 
 @app.delete("/api/agents/{agent_id}")
 def delete_agent(agent_id: str) -> dict[str, bool]:
-    _ensure_full("Agent management")
+    _ensure_agents("Agent management")
     if not db.delete_agent(agent_id):
         raise HTTPException(status_code=400, detail="Presets cannot be deleted or agent not found.")
     return {"deleted": True}
@@ -890,7 +914,7 @@ def delete_agent(agent_id: str) -> dict[str, bool]:
 
 @app.post("/api/agents/{agent_id}/run")
 def run_agent(agent_id: str, payload: AgentRunIn) -> dict[str, Any]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     agent = db.get_agent(agent_id)
     if not agent:
         raise HTTPException(status_code=404, detail="Agent not found.")
@@ -908,7 +932,7 @@ def run_agent(agent_id: str, payload: AgentRunIn) -> dict[str, Any]:
 
 @app.get("/api/agent-runs/{run_id}")
 def agent_run_detail(run_id: str) -> dict[str, Any]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     run = db.get_agent_run(run_id)
     if not run:
         raise HTTPException(status_code=404, detail="Agent run not found.")
@@ -917,13 +941,13 @@ def agent_run_detail(run_id: str) -> dict[str, Any]:
 
 @app.get("/api/write-decisions")
 def write_decisions(limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     return {"writes": db.list_write_decisions(limit)}
 
 
 @app.get("/api/write-decisions/export")
 def export_write_decisions(limit: int = Query(500, ge=1, le=500)) -> dict[str, Any]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     writes = db.list_write_decisions(limit)
     return {
         "schema": "guiaagent.write-decisions/1",
@@ -953,7 +977,7 @@ def _finalize_pending_run(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/agent-runs/{run_id}/writes/{write_id}/approve")
 def approve_pending_write(run_id: str, write_id: str) -> dict[str, Any]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     pending = db.resolve_pending_write(run_id, write_id, "approve")
     if not pending:
         raise HTTPException(status_code=404, detail="Pending write not found.")
@@ -964,7 +988,7 @@ def approve_pending_write(run_id: str, write_id: str) -> dict[str, Any]:
 def reject_pending_write(
     run_id: str, write_id: str, payload: RejectWriteIn | None = None
 ) -> dict[str, Any]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     reason = payload.reason if payload else None
     pending = db.resolve_pending_write(run_id, write_id, "reject", reason=reason)
     if not pending:
@@ -974,7 +998,7 @@ def reject_pending_write(
 
 @app.get("/api/agents/{agent_id}/runs")
 def agent_runs(agent_id: str) -> list[dict[str, Any]]:
-    _ensure_full("Agent runs")
+    _ensure_agents("Agent runs")
     if not db.get_agent(agent_id):
         raise HTTPException(status_code=404, detail="Agent not found.")
     return db.list_agent_runs(agent_id)
@@ -982,13 +1006,13 @@ def agent_runs(agent_id: str) -> list[dict[str, Any]]:
 
 @app.get("/api/mcp/servers")
 def list_mcp_servers() -> list[dict[str, Any]]:
-    _ensure_full("MCP management")
+    _ensure_mcp("MCP management")
     return db.list_mcp_servers()
 
 
 @app.post("/api/mcp/servers")
 def create_mcp_server(payload: MCPIn) -> dict[str, Any]:
-    _ensure_full("MCP management")
+    _ensure_mcp("MCP management")
     if not payload.command and not payload.url:
         raise HTTPException(status_code=400, detail="Provide a command or a URL.")
     return db.create_mcp_server(
@@ -1003,7 +1027,7 @@ def create_mcp_server(payload: MCPIn) -> dict[str, Any]:
 
 @app.patch("/api/mcp/servers/{server_id}")
 def update_mcp_server(server_id: str, payload: MCPIn) -> dict[str, Any]:
-    _ensure_full("MCP management")
+    _ensure_mcp("MCP management")
     if not db.get_mcp_server(server_id):
         raise HTTPException(status_code=404, detail="MCP server not found.")
     if not payload.command and not payload.url:
@@ -1021,7 +1045,7 @@ def update_mcp_server(server_id: str, payload: MCPIn) -> dict[str, Any]:
 
 @app.delete("/api/mcp/servers/{server_id}")
 def delete_mcp_server(server_id: str) -> dict[str, bool]:
-    _ensure_full("MCP management")
+    _ensure_mcp("MCP management")
     if not db.delete_mcp_server(server_id):
         raise HTTPException(status_code=404, detail="MCP server not found.")
     return {"deleted": True}
@@ -1029,7 +1053,7 @@ def delete_mcp_server(server_id: str) -> dict[str, bool]:
 
 @app.post("/api/mcp/servers/{server_id}/test")
 def test_mcp_server(server_id: str) -> dict[str, Any]:
-    _ensure_full("MCP management")
+    _ensure_mcp("MCP management")
     server = db.get_mcp_server(server_id)
     if not server:
         raise HTTPException(status_code=404, detail="MCP server not found.")

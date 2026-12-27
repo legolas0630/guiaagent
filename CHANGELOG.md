@@ -83,6 +83,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Session rename: PATCH /api/sessions/{id} updates the title without reloading
   or discarding unsaved draft edits; the UI adds a Rename button that prompts
   for a new title and updates the header/history in place.
+- Capability profiles: Lite/Core, Agents, and Full gate agent/MCP/audit
+  capabilities consistently in the API and UI; `/api/bootstrap` exposes the
+  active profile, capabilities, feature list, and settings. Settings can switch
+  profiles, and `guiaagent serve --profile` / `./start.sh` accept the same.
+- Linux/macOS launchers: `./start.sh` and `./start-lite.sh` pass through serve
+  flags and support profiles.
+- PyInstaller onedir spec: `packaging/guiaagent.spec` bundles the UI and console
+  entry point; a Windows build was smoke-tested (help, Lite bootstrap, 403 agent
+  gating, session create/draft). Installers/signing/clean-machine builds remain
+  future work.
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.

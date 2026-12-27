@@ -212,6 +212,18 @@ def test_run_transcript_export_is_wired():
     assert "text/markdown" in js
 
 
+def test_profile_selector_is_wired():
+    html = read("index.html")
+    assert 'value="lite"' in html
+    assert 'value="agents"' in html
+    assert 'value="full"' in html
+    assert "Lite / Core" in html
+    js = read("app.js")
+    assert "Lite / Core" in js
+    assert "Agents + core" in html
+    assert "Full + MCP" in html
+
+
 def test_write_audit_is_wired():
     html = read("agents.html")
     assert 'id="refreshAudit"' in html

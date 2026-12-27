@@ -61,6 +61,10 @@ both `/`, `/lite.html`, and runs `guiaagent selftest`.
 They prefer `uv run`, fall back to an installed `guiaagent`/`guiaagent-lite`
 command, and print install instructions instead of failing silently.
 
+Linux/macOS launchers: `./start.sh` for full mode and `./start-lite.sh` for
+Lite. They use `uv` when available, then an installed command, and pass through
+serve flags (`./start.sh --profile agents --port 8765`).
+
 ## Desktop wrapper notes
 
 GuiaAgent is deliberately shell-agnostic. A desktop app can host the existing
@@ -80,11 +84,42 @@ Recommended shape:
    memories, templates, and agent runs live with the app.
 6. **Secrets**: the API key uses the OS keyring (Windows Credential Manager,
    macOS Keychain, or Secret Service). Do not bake keys into the bundle.
-7. **Offline**: demo mode needs no network. Real providers need outbound HTTPS
-   to the configured base URL.
-8. **Distribution**: code signing/notarization is still future work. There is
-   no auto-updater or installer yet. A Tauri/Electron wrapper can add these
-   without changing the harness logic.
+- Offline: demo mode needs no network. Real providers need outbound HTTPS
+  to the configured base URL.
+- Distribution: code signing/notarization is still future work. There is
+  no auto-updater or installer yet. A Tauri/Electron wrapper can add these
+  without changing the harness logic.
+
+## Profiles
+
+`--profile lite|agents|full` (or Settings → Mode) selects capabilities:
+
+- `lite`: core workflow only; agents/MCP/write audit return 403.
+- `agents`: core plus agents, tool loops, write approvals, run history, audit.
+- `full`: agents plus MCP management and MCP-backed tools.
+
+The API and UI use the same profile. `--lite` remains a shorthand for `lite`.
+
+## Frozen builds
+
+`packaging/guiaagent.spec` is a PyInstaller onedir entry point. Build on the
+target OS (PyInstaller does not reliably cross-compile):
+
+```bat
+pyinstaller --noconfirm --clean packaging/guiaagent.spec
+```
+
+```bash
+pyinstaller --noconfirm --clean packaging/guiaagent.spec
+```
+
+The spec bundles `web/` as `guiaagent/web` and includes the console entry point.
+A Windows onedir build was smoke-tested locally with PyInstaller 6.22.3 /
+Python 3.13: `--help` works, Lite serves `/`, `/lite.html`, and `/api/bootstrap`,
+`/api/agents` returns 403 in Lite, and session create/draft works. Clean-machine,
+Windows Defender/SmartScreen, Linux builds, code signing, and installers are
+still unverified. Prefer onedir first; onefile starts slower and triggers more
+antivirus friction.
 
 ### Minimal Tauri/Electron sketch
 
