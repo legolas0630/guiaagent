@@ -140,6 +140,7 @@ class SessionBackupIn(BaseModel):
 
 class BundleBackupIn(BaseModel):
     payload: dict[str, Any]
+    replace: bool = False
 
 
 class MemoryIn(BaseModel):
@@ -463,15 +464,26 @@ def import_bundle(payload: BundleBackupIn) -> dict[str, Any]:
     if not isinstance(items, list) or not items:
         raise HTTPException(status_code=400, detail="Backup has no sessions.")
     imported_ids = []
+    replaced = 0
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("session"), dict):
             raise HTTPException(status_code=400, detail="Invalid backup session.")
+        original_id = item["session"].get("id")
+        existed = bool(
+            payload.replace and original_id and db.get_session(original_id)
+        )
         try:
-            session = db.import_session_backup(item, replace=False)
+            session = db.import_session_backup(item, replace=payload.replace)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if existed:
+            replaced += 1
         imported_ids.append(session["id"])
-    return {"imported": len(imported_ids), "session_ids": imported_ids}
+    return {
+        "imported": len(imported_ids),
+        "session_ids": imported_ids,
+        "replaced": replaced,
+    }
 
 
 @app.post("/api/sessions/import")

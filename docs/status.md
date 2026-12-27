@@ -29,6 +29,7 @@ tree on `main`, not a plan.
 | JSON backup import: restore a session and revisions as a new session | Working |
 | JSON backup replace: optional replace-existing import by original session ID | Working |
 | Bulk JSON backup: export all sessions/revisions and import a bundle | Working |
+| Bulk bundle replace: import a bundle and replace existing sessions by ID | Working |
 | Per-file write approval: agent writes are staged with a diff; approve/reject each file | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
 | Extraction/draft evals (16 fixtures, demo mode) | Working, covered by `tests/test_evals.py` |
@@ -41,7 +42,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **122 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **123 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

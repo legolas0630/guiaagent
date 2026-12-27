@@ -119,6 +119,7 @@ const I18N = {
     exportAll: "Exportar todo",
     exportAllSuccess: "Respaldo completo exportado.",
     sessionsImported: "sesiones importadas",
+    sessionsReplaced: "sustituidas",
     emptyTitle: "Empieza con una petición real",
     emptyText:
       "Pega un brief, un correo o un mensaje. Guia extrae el alcance y prepara un borrador para que lo revises.",
@@ -277,6 +278,7 @@ const I18N = {
     exportAll: "Export all",
     exportAllSuccess: "Full backup exported.",
     sessionsImported: "sessions imported",
+    sessionsReplaced: "replaced",
     emptyTitle: "Start with a real request",
     emptyText:
       "Paste a brief, an email, or a message. Guia extracts the scope and prepares a draft for you to review.",
@@ -1082,14 +1084,17 @@ async function importBackupFile(file) {
     const data = isBundle
       ? await api("/api/sessions/import-bundle", {
           method: "POST",
-          body: { payload },
+          body: { payload, replace: els.importReplace.checked },
         })
       : await api("/api/sessions/import", {
           method: "POST",
           body: { payload, replace: els.importReplace.checked },
         });
     if (isBundle) {
-      els.importMessage.textContent = `${data.imported} ${t("sessionsImported")}`;
+      const suffix = data.replaced
+        ? ` · ${data.replaced} ${t("sessionsReplaced")}`
+        : "";
+      els.importMessage.textContent = `${data.imported} ${t("sessionsImported")}${suffix}`;
       await loadHistory();
       if (data.session_ids?.length) await loadSession(data.session_ids[0]);
     } else {

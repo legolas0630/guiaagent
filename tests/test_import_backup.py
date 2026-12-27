@@ -92,3 +92,29 @@ def test_export_all_and_import_bundle(client):
 def test_import_bundle_invalid_is_400(client):
     response = client.post("/api/sessions/import-bundle", json={"payload": {}})
     assert response.status_code == 400
+
+
+def test_import_bundle_replace_existing(client):
+    first = _make_session(client)
+    second = _make_session(client)
+    client.post(f"/api/sessions/{first['id']}/draft", json=_draft("first"))
+    client.post(f"/api/sessions/{second['id']}/draft", json=_draft("second"))
+    backup = client.get("/api/export").json()
+
+    client.post(f"/api/sessions/{first['id']}/draft", json=_draft("changed first"))
+    client.post(f"/api/sessions/{second['id']}/draft", json=_draft("changed second"))
+
+    response = client.post(
+        "/api/sessions/import-bundle",
+        json={"payload": backup, "replace": True},
+    )
+    assert response.status_code == 200
+    imported = response.json()
+    assert imported["imported"] == 2
+    assert imported["replaced"] == 2
+    assert set(imported["session_ids"]) == {first["id"], second["id"]}
+
+    restored_first = client.get(f"/api/sessions/{first['id']}").json()
+    restored_second = client.get(f"/api/sessions/{second['id']}").json()
+    assert restored_first["draft"]["body"] == "first"
+    assert restored_second["draft"]["body"] == "second"

@@ -189,6 +189,7 @@ def test_import_backup_is_wired():
     assert "/api/export" in js
     assert "import-bundle" in js
     assert "sessionsImported" in js
+    assert "sessionsReplaced" in js
 
 
 def test_draft_revisions_are_wired():
