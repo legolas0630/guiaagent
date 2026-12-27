@@ -1289,7 +1289,7 @@ def stage_pending_write(
 
 
 def resolve_pending_write(
-    run_id: str, write_id: str, action: str
+    run_id: str, write_id: str, action: str, reason: str | None = None
 ) -> dict[str, Any] | None:
     pending = get_pending_write(write_id)
     if not pending or pending["run_id"] != run_id or pending["status"] != "pending":
@@ -1302,7 +1302,8 @@ def resolve_pending_write(
             approved=True,
         )
     else:
-        result = {"ok": False, "error": "Write rejected."}
+        message = (reason or "").strip() or "Write rejected."
+        result = {"ok": False, "error": message}
     with get_conn() as conn:
         conn.execute(
             "UPDATE agent_pending_writes SET status = ?, result = ?, decided_at = ? "

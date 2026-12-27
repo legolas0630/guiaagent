@@ -103,6 +103,10 @@ class AgentRunIn(BaseModel):
     allow_writes: bool = False
 
 
+class RejectWriteIn(BaseModel):
+    reason: str | None = None
+
+
 class MCPIn(BaseModel):
     name: str
     command: str | None = None
@@ -857,9 +861,12 @@ def approve_pending_write(run_id: str, write_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/agent-runs/{run_id}/writes/{write_id}/reject")
-def reject_pending_write(run_id: str, write_id: str) -> dict[str, Any]:
+def reject_pending_write(
+    run_id: str, write_id: str, payload: RejectWriteIn | None = None
+) -> dict[str, Any]:
     _ensure_full("Agent runs")
-    pending = db.resolve_pending_write(run_id, write_id, "reject")
+    reason = payload.reason if payload else None
+    pending = db.resolve_pending_write(run_id, write_id, "reject", reason=reason)
     if not pending:
         raise HTTPException(status_code=404, detail="Pending write not found.")
     return _finalize_pending_run(run_id)

@@ -455,10 +455,22 @@ function renderPendingWrites(run) {
 
 async function resolvePendingWrite(writeId, action) {
   if (!activeRunId) return;
+  let reason = null;
+  if (action === "reject") {
+    const answer = window.prompt(
+      "Reason for rejecting this write (optional):",
+      "",
+    );
+    if (answer === null) return;
+    reason = answer.trim() || null;
+  }
   try {
     const updated = await api(
       `/api/agent-runs/${activeRunId}/writes/${writeId}/${action}`,
-      { method: "POST" },
+      {
+        method: "POST",
+        body: action === "reject" ? { reason } : {},
+      },
     );
     showRunTranscript(updated);
   } catch (error) {

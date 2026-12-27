@@ -109,6 +109,25 @@ def test_pending_write_reject_keeps_file_untouched(client, tmp_path):
     assert run["pending_writes"][0]["status"] == "rejected"
 
 
+def test_pending_write_reject_accepts_reason(client, tmp_path):
+    run_id, staged = _pending_run(client, tmp_path, content="reasoned")
+    response = client.post(
+        f"/api/agent-runs/{run_id}/writes/{staged['id']}/reject",
+        json={"reason": "Needs client sign-off"},
+    )
+    assert response.status_code == 200
+    run = response.json()
+    assert run["response"] == "Writes rejected."
+    assert not (tmp_path / "notes.txt").exists()
+    assert run["pending_writes"][0]["status"] == "rejected"
+    assert run["pending_writes"][0]["result"]["error"] == "Needs client sign-off"
+
+    decisions = client.get("/api/write-decisions?limit=100").json()["writes"]
+    assert len(decisions) == 1
+    assert decisions[0]["result"]["error"] == "Needs client sign-off"
+    assert decisions[0]["status"] == "rejected"
+
+
 def test_write_decisions_include_approved_and_rejected(client, tmp_path):
     approved_run, approved_write = _pending_run(client, tmp_path, content="first")
     rejected_run, rejected_write = _pending_run(client, tmp_path, content="second")

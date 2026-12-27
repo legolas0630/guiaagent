@@ -201,6 +201,7 @@ def test_write_audit_is_wired():
     assert "loadWriteAudit" in js
     assert "/api/write-decisions?limit=100" in js
     assert "write-audit-status" in js
+    assert "Reason for rejecting" in js
     css = read("styles.css")
     assert ".write-audit" in css
 

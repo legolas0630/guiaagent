@@ -67,6 +67,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   timestamp and is listed in `/api/write-decisions` and on the Agents page with
   the tool, path, run, message, result/error, and time. Pending writes are
   excluded until they are decided.
+- Rejection with a reason: rejecting a staged write accepts an optional reason,
+  stores it in the write result, and shows it in the audit instead of the
+  generic “Write rejected.” message.
 - JSON session export: `GET /api/sessions/{id}/export.json` returns the full
   session plus draft revisions and activity as a downloadable attachment; the
   workflow/Lite UI adds an Export JSON button.

@@ -127,7 +127,8 @@ per-file diff and require approve/reject before touching the workspace. Past
 runs are kept per agent, show step/tool counts, and can be reopened with a full
 step-level audit. The Agents page also has a Write decisions audit that lists
 every resolved write with its timestamp, tool, path, run, result/error, and
-decision, so approval history is visible after the run closes.
+decision, so approval history is visible after the run closes. Rejecting a
+write accepts an optional reason that is stored with the decision.
 
 MCP support includes local stdio servers and HTTP MCP endpoints. Add and test a
 server on the Agents page, then attach it to an agent. The client initializes,
