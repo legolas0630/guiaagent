@@ -32,6 +32,7 @@ tree on `main`, not a plan.
 | Bulk bundle replace: import a bundle and replace existing sessions by ID | Working |
 | Workspace backup: export/import custom templates and memories with sessions | Working |
 | Session duplicate: copy draft, revisions, quote options, and follow-up into a new editable session | Working |
+| Session rename: update the title without losing unsaved draft edits | Working |
 | Write decisions audit: timestamped approve/reject history with run context | Working |
 | Per-file write approval: agent writes are staged with a diff; approve/reject each file | Working |
 | Lite mode and standalone `/lite.html` | Working, covered by tests |
@@ -45,7 +46,7 @@ tree on `main`, not a plan.
 
 ## Verification
 
-- `uv run pytest -q`: **131 passed** (8 real-provider adapter tests, including
+- `uv run pytest -q`: **134 passed** (8 real-provider adapter tests, including
   the agent tool loop, the malformed-JSON-twice 502, and the read-timeout
   502; plus custom-template coverage).
 - `uv run guiaagent evals`: **16/16 fixtures pass**, exit code 0.

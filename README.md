@@ -95,7 +95,8 @@ future work.
    templates and memories; Import all restores missing ones and updates them
    when replace is on. Duplicate creates a new “Copy of ...” session with the
    current draft, revisions, quote options, follow-up, and memories, ready for
-   editing. The session timeline
+   editing. Rename changes only the title and leaves unsaved draft edits alone.
+   The session timeline
    records the intake, extraction, draft, price options, follow-up, changes,
    and approval events with timestamps. Previous drafts are kept as revisions
    and can be restored. You can compare any revision with the current draft

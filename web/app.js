@@ -78,6 +78,7 @@ const els = {
   exportBtn: $("#exportBtn"),
   exportJsonBtn: $("#exportJsonBtn"),
   duplicateBtn: $("#duplicateBtn"),
+  renameBtn: $("#renameBtn"),
   nextSteps: $("#nextSteps"),
   settingsModal: $("#settingsModal"),
   closeSettings: $("#closeSettings"),
@@ -204,6 +205,10 @@ const I18N = {
     exportJson: "Exportar JSON",
     jsonExported: "JSON descargado.",
     sessionDuplicated: "Sesión duplicada.",
+    renameSession: "Renombrar sesión",
+    sessionRenamed: "Sesión renombrada.",
+    renamePrompt: "Nuevo nombre para la sesión:",
+    titleRequired: "El título no puede estar vacío.",
     statusRunning: "Creando",
     statusReady: "En revisión",
     statusApproved: "Aprobado",
@@ -366,6 +371,10 @@ const I18N = {
     exportJson: "Export JSON",
     jsonExported: "JSON downloaded.",
     sessionDuplicated: "Session duplicated.",
+    renameSession: "Rename session",
+    sessionRenamed: "Session renamed.",
+    renamePrompt: "New session name:",
+    titleRequired: "Title cannot be empty.",
     statusRunning: "Creating",
     statusReady: "Under review",
     statusApproved: "Approved",
@@ -902,6 +911,7 @@ async function loadSession(id) {
     const session = await api(`/api/sessions/${id}`);
     renderSession(session);
     els.duplicateBtn.disabled = false;
+    els.renameBtn.disabled = false;
     focusResult();
   } catch (error) {
     showFormError(error.message);
@@ -1055,6 +1065,29 @@ async function duplicateSession() {
     await loadSession(data.session.id);
     await loadHistory();
     els.importMessage.textContent = t("sessionDuplicated");
+  } catch (error) {
+    showFormError(error.message);
+  }
+}
+
+async function renameSession() {
+  if (!state.session) return;
+  const next = window.prompt(t("renamePrompt"), state.session.title);
+  if (next === null) return;
+  const title = next.trim();
+  if (!title) {
+    showFormError(t("titleRequired"));
+    return;
+  }
+  try {
+    const updated = await api(`/api/sessions/${state.session.id}`, {
+      method: "PATCH",
+      body: { title },
+    });
+    state.session.title = updated.title;
+    els.sessionTitle.textContent = updated.title;
+    await loadHistory();
+    els.importMessage.textContent = t("sessionRenamed");
   } catch (error) {
     showFormError(error.message);
   }
@@ -1414,6 +1447,7 @@ function bindEvents() {
   els.exportBtn.addEventListener("click", exportDraft);
   els.exportJsonBtn.addEventListener("click", exportJson);
   els.duplicateBtn.addEventListener("click", duplicateSession);
+  els.renameBtn.addEventListener("click", renameSession);
   els.createFollowup.addEventListener("click", createFollowup);
   els.saveFollowup.addEventListener("click", saveFollowupDraft);
   els.copyFollowup.addEventListener("click", copyFollowupDraft);

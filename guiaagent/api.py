@@ -360,6 +360,23 @@ def get_session(session_id: str) -> dict[str, Any]:
     return session
 
 
+class RenameSessionIn(BaseModel):
+    title: str
+
+
+@app.patch("/api/sessions/{session_id}")
+def rename_session(session_id: str, payload: RenameSessionIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    try:
+        session = db.rename_session(session_id, payload.title)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return session
+
+
 @app.post("/api/sessions/{session_id}/duplicate")
 def duplicate_session(session_id: str) -> dict[str, Any]:
     session = db.duplicate_session(session_id)

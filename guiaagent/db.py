@@ -540,6 +540,20 @@ def duplicate_session(session_id: str) -> dict[str, Any] | None:
     return get_session(new_id)
 
 
+def rename_session(session_id: str, title: str) -> dict[str, Any] | None:
+    clean = title.strip()
+    if not clean:
+        raise ValueError("Title cannot be empty.")
+    with get_conn() as conn:
+        cursor = conn.execute(
+            "UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?",
+            (clean[:120], _now(), session_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+    return get_session(session_id)
+
+
 def save_extraction(session_id: str, extraction: dict[str, Any]) -> None:
     with get_conn() as conn:
         conn.execute(

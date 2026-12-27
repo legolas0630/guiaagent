@@ -173,6 +173,10 @@ def test_export_json_is_wired():
     assert "duplicateSession" in js
     assert "/duplicate" in js
     assert "sessionDuplicated" in js
+    assert "renameSession" in js
+    assert "renamePrompt" in js
+    assert "titleRequired" in js
+    assert "sessionRenamed" in js
 
 
 def test_import_backup_is_wired():
