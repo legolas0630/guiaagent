@@ -833,6 +833,18 @@ def write_decisions(limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
     return {"writes": db.list_write_decisions(limit)}
 
 
+@app.get("/api/write-decisions/export")
+def export_write_decisions(limit: int = Query(500, ge=1, le=500)) -> dict[str, Any]:
+    _ensure_full("Agent runs")
+    writes = db.list_write_decisions(limit)
+    return {
+        "schema": "guiaagent.write-decisions/1",
+        "generated_at": db._now(),
+        "count": len(writes),
+        "writes": writes,
+    }
+
+
 def _finalize_pending_run(run_id: str) -> dict[str, Any]:
     run = db.get_agent_run(run_id)
     if not run:

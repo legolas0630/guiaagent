@@ -46,6 +46,7 @@ const els = {
   runHistory: $("#runHistory"),
   agentsStatus: $("#agentsStatus"),
   refreshAudit: $("#refreshAudit"),
+  exportAuditBtn: $("#exportAuditBtn"),
   writeAudit: $("#writeAudit"),
   writeAuditMessage: $("#writeAuditMessage"),
 };
@@ -524,6 +525,28 @@ function formatAuditDate(value) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+async function downloadAudit() {
+  try {
+    const data = await api("/api/write-decisions/export?limit=500");
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `guiaagent-write-audit-${new Date()
+      .toISOString()
+      .slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    els.writeAuditMessage.textContent = "Audit JSON downloaded.";
+  } catch (error) {
+    els.writeAuditMessage.textContent = error.message;
+  }
+}
+
 async function submitRun(event) {
   event.preventDefault();
   const message = els.runMessage.value.trim();
@@ -629,6 +652,7 @@ function bindEvents() {
   els.runForm.addEventListener("submit", submitRun);
   els.refreshHistory.addEventListener("click", () => loadRunHistory(els.runAgentId.value));
   els.refreshAudit.addEventListener("click", loadWriteAudit);
+  els.exportAuditBtn.addEventListener("click", downloadAudit);
   els.runHistory.addEventListener("click", (event) => {
     const row = event.target.closest("[data-history]");
     if (!row) return;

@@ -195,6 +195,7 @@ def test_import_backup_is_wired():
 def test_write_audit_is_wired():
     html = read("agents.html")
     assert 'id="refreshAudit"' in html
+    assert 'id="exportAuditBtn"' in html
     assert 'id="writeAudit"' in html
     assert 'id="writeAuditMessage"' in html
     js = read("agents.js")
@@ -202,6 +203,8 @@ def test_write_audit_is_wired():
     assert "/api/write-decisions?limit=100" in js
     assert "write-audit-status" in js
     assert "Reason for rejecting" in js
+    assert "downloadAudit" in js
+    assert "/api/write-decisions/export" in js
     css = read("styles.css")
     assert ".write-audit" in css
 

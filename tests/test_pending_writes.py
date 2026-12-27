@@ -128,6 +128,32 @@ def test_pending_write_reject_accepts_reason(client, tmp_path):
     assert decisions[0]["status"] == "rejected"
 
 
+def test_write_decisions_export_schema(client, tmp_path):
+    approved_run, approved_write = _pending_run(client, tmp_path, content="one")
+    rejected_run, rejected_write = _pending_run(client, tmp_path, content="two")
+    client.post(
+        f"/api/agent-runs/{approved_run}/writes/{approved_write['id']}/approve"
+    )
+    client.post(
+        f"/api/agent-runs/{rejected_run}/writes/{rejected_write['id']}/reject",
+        json={"reason": "Out of scope"},
+    )
+    response = client.get("/api/write-decisions/export?limit=500")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["schema"] == "guiaagent.write-decisions/1"
+    assert payload["count"] == 2
+    assert payload["generated_at"]
+    assert {item["status"] for item in payload["writes"]} == {
+        "approved",
+        "rejected",
+    }
+    assert any(
+        item["result"].get("error") == "Out of scope"
+        for item in payload["writes"]
+    )
+
+
 def test_write_decisions_include_approved_and_rejected(client, tmp_path):
     approved_run, approved_write = _pending_run(client, tmp_path, content="first")
     rejected_run, rejected_write = _pending_run(client, tmp_path, content="second")
