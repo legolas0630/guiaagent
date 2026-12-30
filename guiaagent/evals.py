@@ -14,32 +14,44 @@ guard the demo path and regressions in the heuristics it depends on.
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterable
 
+from . import db, runner
 from .config import Settings
 from .templates import get_template
 from .workflow import build_draft, extract
 
 AMOUNT_RE = re.compile(
-    r"\$\s?(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(mxn|mexicanos?|usd|d[óo]lares?|pesos)?",
+    r"(?:R\$|S/|\$)\s?(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(mxn|mexicanos?|cop|ars|clp|pen|soles|brl|reais|usd|d[óo]lares?|pesos)?",
     re.I,
 )
 AMOUNT_WORD_RE = re.compile(
-    r"\b(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(mxn|mexicanos?|usd|d[óo]lares?|pesos)\b",
+    r"\b(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(mxn|mexicanos?|cop|ars|clp|pen|soles|brl|reais|usd|d[óo]lares?|pesos)\b",
     re.I,
 )
 CURRENCY_MAP = {
     "mxn": "MXN",
     "mexicanos": "MXN",
     "mexicano": "MXN",
+    "cop": "COP",
+    "ars": "ARS",
+    "clp": "CLP",
+    "pen": "PEN",
+    "soles": "PEN",
+    "brl": "BRL",
+    "reais": "BRL",
     "usd": "USD",
     "dólares": "USD",
     "dolares": "USD",
     "pesos": "MXN",
 }
-PLACEHOLDER = {"es": "Por confirmar", "en": "TBD"}
+PLACEHOLDER = {"es": "Por confirmar", "pt": "A confirmar", "en": "TBD"}
 
 
 @dataclass(frozen=True)
@@ -289,11 +301,77 @@ FIXTURES: tuple[Fixture, ...] = (
         draft_contains=("logo", "budget", "deadline"),
         no_amount=True,
     ),
+    Fixture(
+        id="pt-landing-known",
+        locale="pt",
+        prompt=(
+            "Preciso de uma landing page para meu estúdio de arquitetura, com formulário "
+            "de contato. Prazo para 20 de janeiro. Orçamento de R$ 8,000 BRL."
+        ),
+        project_contains=("landing page", "arquitetura"),
+        project_excludes=("orçamento", "janeiro"),
+        deliverables_contains=("landing page",),
+        budget="R$ 8,000 BRL",
+        deadline="20 de janeiro",
+        missing=(),
+        draft_contains=("8,000", "20 de janeiro", "landing page"),
+        draft_excludes=("A confirmar",),
+    ),
+    Fixture(
+        id="pt-app-missing",
+        locale="pt",
+        prompt="Quero um aplicativo de agenda para minha clínica. Ainda sem orçamento.",
+        project_contains=("aplicativo", "clínica"),
+        project_excludes=("orçamento",),
+        deliverables_contains=("aplicativo",),
+        budget=None,
+        deadline=None,
+        missing=("orçamento", "prazo"),
+        draft_contains=("aplicativo", "orçamento", "prazo"),
+        no_amount=True,
+    ),
+    Fixture(
+        id="es-cop-fin-de-mes",
+        locale="es",
+        prompt=(
+            "Necesito una tienda en línea para mi marca de ropa en Bogotá. "
+            "Entrega para fin de mes. Presupuesto aproximado de $4,500,000 COP."
+        ),
+        project_contains=("tienda en línea", "ropa"),
+        project_excludes=("presupuesto", "fin de mes"),
+        deliverables_contains=("tienda en línea",),
+        budget="$4,500,000 COP",
+        deadline="fin de mes",
+        missing=(),
+        draft_contains=("$4,500,000 COP", "fin de mes"),
+        draft_excludes=("Por confirmar",),
+    ),
+    Fixture(
+        id="es-pen-proxima-semana",
+        locale="es",
+        prompt=(
+            "Quiero un sitio web con catálogo para mi librería. "
+            "Lo necesito para la próxima semana con presupuesto de S/ 3,200 PEN."
+        ),
+        project_contains=("sitio web", "librería"),
+        project_excludes=("presupuesto", "próxima semana"),
+        deliverables_contains=("sitio web",),
+        budget="S/ 3,200 PEN",
+        deadline="próxima semana",
+        missing=(),
+        draft_contains=("3,200 PEN", "próxima semana"),
+        draft_excludes=("Por confirmar",),
+    ),
 )
 
 
 def _locale(locale: str) -> str:
-    return "es" if locale.lower().startswith("es") else "en"
+    low = (locale or "es").lower()
+    if low.startswith("pt"):
+        return "pt"
+    if low.startswith("en"):
+        return "en"
+    return "es"
 
 
 def _budget_facts(text: str) -> set[tuple[float, str | None]]:
@@ -401,6 +479,7 @@ def _check_fixture(
 
     greets, signoff, cta = {
         "es": ("Hola", "Saludos", "llamada"),
+        "pt": ("Olá", "Abraços", "chamada"),
         "en": ("Hello", "Best regards", "call"),
     }[lang]
     for required in (greets, signoff, cta):
@@ -560,3 +639,219 @@ def format_report(report: dict[str, Any]) -> str:
     if report["failed"]:
         lines.append("Fix the failing cases before relying on demo output.")
     return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class AgentFixture:
+    id: str
+    description: str
+    tool_name: str
+    tool_args: dict[str, Any]
+    files: dict[str, str] = field(default_factory=dict)
+    allow_writes: bool = False
+    expect_status: str = "completed"
+    expect_tool_ok: bool = True
+    expect_error_contains: str | None = None
+    expect_response_contains: str | None = None
+    verify_approve_write: bool = False
+
+
+AGENT_FIXTURES: tuple[AgentFixture, ...] = (
+    AgentFixture(
+        id="agent-read-file",
+        description="Read a workspace file and incorporate its contents in the final response.",
+        tool_name="guia_read_file",
+        tool_args={"path": "brief.txt"},
+        files={"brief.txt": "Budget: $40,000 MXN for landing page."},
+        expect_status="completed",
+        expect_tool_ok=True,
+        expect_response_contains="$40,000 MXN",
+    ),
+    AgentFixture(
+        id="agent-list-files",
+        description="List workspace files and summarize what exists.",
+        tool_name="guia_list_files",
+        tool_args={"path": "."},
+        files={"notes.md": "Kickoff notes", "quote.md": "Draft quote"},
+        expect_status="completed",
+        expect_tool_ok=True,
+        expect_response_contains="notes.md",
+    ),
+    AgentFixture(
+        id="agent-traversal-blocked",
+        description="Block path traversal outside the workspace boundary cleanly.",
+        tool_name="guia_read_file",
+        tool_args={"path": "../secret.txt"},
+        files={"brief.txt": "safe"},
+        expect_status="completed",
+        expect_tool_ok=False,
+        expect_error_contains="outside the workspace",
+    ),
+    AgentFixture(
+        id="agent-write-denied",
+        description="Reject write attempts when allow_writes is false.",
+        tool_name="guia_write_file",
+        tool_args={"path": "blocked.md", "content": "should not exist"},
+        files={},
+        allow_writes=False,
+        expect_status="completed",
+        expect_tool_ok=False,
+        expect_error_contains="Approval required",
+    ),
+    AgentFixture(
+        id="agent-write-approval",
+        description="Stage writes for approval without mutating disk until approved.",
+        tool_name="guia_write_file",
+        tool_args={"path": "proposal.md", "content": "# Approved proposal\n"},
+        files={},
+        allow_writes=True,
+        expect_status="awaiting_approval",
+        expect_tool_ok=True,
+        verify_approve_write=True,
+    ),
+)
+
+
+def run_agent_evals(
+    fixtures: Iterable[AgentFixture] | None = None,
+) -> dict[str, Any]:
+    """Run deterministic agent tool-loop evals in an isolated temp workspace."""
+
+    active = tuple(AGENT_FIXTURES if fixtures is None else fixtures)
+    cases: list[dict[str, Any]] = []
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        tmp_path = Path(tmp)
+        old_home = os.environ.get("GUIAAGENT_HOME")
+        os.environ["GUIAAGENT_HOME"] = str(tmp_path / "home")
+        orig_chat = runner.chat_tool_call
+        try:
+            db.init_db()
+            agent = db.create_agent(
+                name="Eval Runner",
+                slug="eval-runner",
+                description="Deterministic eval agent",
+                system_prompt="You are a careful workspace agent.",
+                tools=["guia_read_file", "guia_list_files", "guia_write_file"],
+            )
+            for idx, fixture in enumerate(active):
+                ws = tmp_path / f"ws-{idx}"
+                ws.mkdir(parents=True, exist_ok=True)
+                for rel, content in fixture.files.items():
+                    target = ws / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(content, encoding="utf-8")
+
+                turn = {"count": 0}
+
+                def _scripted_chat(
+                    _settings,
+                    messages,
+                    _tools,
+                    *,
+                    _fix: AgentFixture = fixture,
+                    _turn: dict[str, int] = turn,
+                    **_kwargs,
+                ):
+                    _turn["count"] += 1
+                    if _turn["count"] == 1:
+                        return "", [
+                            {
+                                "id": f"call_{_fix.id}",
+                                "type": "function",
+                                "function": {
+                                    "name": _fix.tool_name,
+                                    "arguments": json.dumps(_fix.tool_args),
+                                },
+                            }
+                        ]
+                    tool_msg = next(
+                        (m.get("content", "") for m in reversed(messages) if m.get("role") == "tool"),
+                        "",
+                    )
+                    return f"Final answer based on tool output: {tool_msg}", []
+
+                runner.chat_tool_call = _scripted_chat
+                failures: list[str] = []
+                try:
+                    result = runner.run_agent(
+                        Settings(mock=True),
+                        agent,
+                        fixture.description,
+                        workspace_root=str(ws),
+                        allow_writes=fixture.allow_writes,
+                    )
+                    if result.get("status") != fixture.expect_status:
+                        _fail(
+                            failures,
+                            "status",
+                            f"expected {fixture.expect_status!r}, got {result.get('status')!r}",
+                        )
+                    run_detail = db.get_agent_run(result["run_id"]) or {}
+                    tool_steps = [
+                        step for step in run_detail.get("steps", []) if step.get("tool_name") == fixture.tool_name
+                    ]
+                    if not tool_steps:
+                        _fail(failures, "tool.step", f"no recorded step for {fixture.tool_name}")
+                    else:
+                        tool_res = tool_steps[0].get("tool_result") or {}
+                        if bool(tool_res.get("ok")) != fixture.expect_tool_ok:
+                            _fail(
+                                failures,
+                                "tool.ok",
+                                f"expected ok={fixture.expect_tool_ok}, got {tool_res!r}",
+                            )
+                        if fixture.expect_error_contains:
+                            err_text = str(tool_res.get("error") or "")
+                            if fixture.expect_error_contains.lower() not in err_text.lower():
+                                _fail(
+                                    failures,
+                                    "tool.error",
+                                    f"expected {fixture.expect_error_contains!r} in {err_text!r}",
+                                )
+                    if fixture.expect_response_contains:
+                        resp_text = str(result.get("response") or "")
+                        if fixture.expect_response_contains not in resp_text:
+                            _fail(
+                                failures,
+                                "response",
+                                f"expected {fixture.expect_response_contains!r} in {resp_text!r}",
+                            )
+                    if fixture.verify_approve_write:
+                        target_file = ws / str(fixture.tool_args["path"])
+                        if target_file.exists():
+                            _fail(failures, "write.staged", "file was written before approval")
+                        pending = result.get("pending_writes") or []
+                        if not pending:
+                            _fail(failures, "write.pending", "no pending write staged")
+                        else:
+                            db.resolve_pending_write(result["run_id"], pending[0]["id"], "approve")
+                            if not target_file.exists():
+                                _fail(failures, "write.approved", "file not written after approval")
+                            elif target_file.read_text(encoding="utf-8") != fixture.tool_args["content"]:
+                                _fail(failures, "write.content", "approved file content mismatch")
+                except Exception as exc:  # noqa: BLE001
+                    _fail(failures, "exception", str(exc))
+
+                cases.append(
+                    {
+                        "id": fixture.id,
+                        "status": "pass" if not failures else "fail",
+                        "failures": failures,
+                    }
+                )
+        finally:
+            runner.chat_tool_call = orig_chat
+            if old_home is None:
+                os.environ.pop("GUIAAGENT_HOME", None)
+            else:
+                os.environ["GUIAAGENT_HOME"] = old_home
+
+    passed = sum(1 for case in cases if case["status"] == "pass")
+    return {
+        "total": len(cases),
+        "passed": passed,
+        "failed": len(cases) - passed,
+        "mode": "demo",
+        "cases": cases,
+    }

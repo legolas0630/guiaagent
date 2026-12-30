@@ -121,34 +121,67 @@ pyinstaller --noconfirm --clean packaging/guiaagent.spec
 The spec bundles `web/` as `guiaagent/web` and includes the console entry point.
 A Windows onedir build was smoke-tested locally with PyInstaller 6.22.3 /
 Python 3.13: `--help` works, Lite serves `/`, `/lite.html`, and `/api/bootstrap`,
-`/api/agents` returns 403 in Lite, and session create/draft works. Clean-machine,
-Windows Defender/SmartScreen, Linux builds, code signing, and installers are
-still unverified. Prefer onedir first; onefile starts slower and triggers more
-antivirus friction.
+`/api/agents` returns 403 in Lite, and session create/draft works. Prefer onedir
+first; onefile starts slower and triggers more antivirus friction.
+
+### Windows installer (Inno Setup)
+
+`packaging/guiaagent.iss` builds a per-user Windows installer
+(`PrivilegesRequired=lowest`, no admin UAC prompt required) from
+`dist-exe/guiaagent/`, creating Start Menu entries for both Full and Lite modes:
+
+```bat
+uv run --with pyinstaller pyinstaller --noconfirm --clean --distpath dist-exe --workpath build-exe packaging/guiaagent.spec
+iscc packaging/guiaagent.iss
+```
+
+To enable Authenticode signing later, configure a `SignTool` in Inno Setup and
+uncomment the `; SignTool=signtool` directive in `packaging/guiaagent.iss`.
 
 ## CI builds
 
 `.github/workflows/build.yml` builds Windows and Ubuntu on-demand or on `v*`
-tags, runs the exe/binary `--help` smoke test, and uploads the onedir folder as
-an artifact. The Linux job also runs `scripts/smoke-linux.sh`, which starts the
-Linux binary, checks the agents profile and MCP 403 gate, and creates a session
-with a draft; it uploads a tarball that preserves the executable bit. A test run
-passed on Ubuntu (`Linux smoke OK: agents profile, MCP blocked, session/draft
-ready`).
+tags:
 
-### Minimal Tauri/Electron sketch
+- **Windows:** runs `guiaagent.exe --help` and `scripts/smoke-windows.ps1`
+  (agents profile, MCP 403 gate, session/draft ready), and uploads both the
+  onedir folder and `guiaagent-windows-x86_64.zip`.
+- **Linux:** runs `scripts/smoke-linux.sh`, packages
+  `guiaagent-linux-x86_64.tar.gz` (preserving the executable bit), and verifies
+  the tarball inside a clean `ubuntu:24.04` Docker container via
+  `scripts/smoke-clean-linux.sh` (restricted `PATH="/usr/bin:/bin"`, zero host
+  Python/uv/curl dependencies).
 
-- Main process: spawn `guiaagent serve --no-browser --port <port>` with
-  `GUIAAGENT_HOME` set to app data.
-- Wait for `/api/health` to return `{"status":"ok",...}`.
-- Open `http://127.0.0.1:<port>/lite.html` or `/` in the app webview/system
-  browser.
-- Kill the child process on window close; restart on next launch.
-- Keep the server binary/CLI and the web assets version-matched.
+### Electron desktop wrapper (`desktop/`)
+
+`desktop/` implements the desktop shell around the local web harness without
+changing the web API contract:
+
+- `desktop/server.js`: allocates a free loopback port, sets `GUIAAGENT_HOME` to
+  the OS app-data folder, spawns the bundled PyInstaller binary (or local venv /
+  `uv run guiaagent`), waits for `/api/health`, and terminates the child cleanly
+  on exit.
+- `desktop/main.js` + `desktop/preload.js`: opens `/` (or `/lite.html` with
+  `--lite`) in an Electron `BrowserWindow` with `contextIsolation: true`,
+  `nodeIntegration: false`, and `sandbox: true`.
+- `desktop/test/server.test.js`: verifies port allocation, profile URL routing,
+  binary resolution, and live backend startup/health/bootstrap/shutdown via
+  `node --test desktop/test/server.test.js`.
+
+Run locally:
+
+```bash
+cd desktop
+npm install
+npm start        # full mode
+npm run start:lite
+npm test
+```
 
 ## Known limits
 
-- No desktop shell, installer, code signing, or auto-updater yet.
+- No code signing/notarization or auto-updater yet (requires OS signing
+  certificates).
 - Single-user local deployment; no authentication or multi-team sharing.
 - The server is plain HTTP on loopback; use a reverse proxy/TLS only if you
   intentionally expose it, and add auth first.

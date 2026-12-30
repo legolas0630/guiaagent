@@ -4,15 +4,32 @@ import pytest
 
 from guiaagent.cli import build_parser
 from guiaagent.config import Settings
-from guiaagent.evals import FIXTURES, Fixture, run_evals
+from guiaagent.evals import AGENT_FIXTURES, FIXTURES, Fixture, run_agent_evals, run_evals
 
 
 def test_evals_pass_in_demo_mode():
     report = run_evals()
     assert report["mode"] == "demo"
-    assert report["total"] == len(FIXTURES) == 16
+    assert report["total"] == len(FIXTURES) >= 20
     assert report["failed"] == 0
     assert all(case["status"] == "pass" for case in report["cases"])
+    ids = {case["id"] for case in report["cases"]}
+    assert {"pt-landing-known", "pt-app-missing", "es-cop-fin-de-mes", "es-pen-proxima-semana"} <= ids
+
+
+def test_agent_evals_pass_in_demo_mode():
+    report = run_agent_evals()
+    assert report["mode"] == "demo"
+    assert report["total"] == len(AGENT_FIXTURES) >= 4
+    assert report["failed"] == 0
+    assert all(case["status"] == "pass" for case in report["cases"])
+    ids = {case["id"] for case in report["cases"]}
+    assert {
+        "agent-read-file",
+        "agent-list-files",
+        "agent-traversal-blocked",
+        "agent-write-approval",
+    } <= ids
 
 
 def test_evals_require_demo_mode():
@@ -44,5 +61,13 @@ def test_evals_cli_json(capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["mode"] == "demo"
     assert payload["failed"] == 0
-    assert payload["total"] == 16
+    assert payload["total"] == len(FIXTURES)
     assert {case["id"] for case in payload["cases"]} == {fixture.id for fixture in FIXTURES}
+
+
+def test_evals_cli_suite_all_includes_agent_evals(capsys):
+    args = build_parser().parse_args(["evals", "--suite", "all", "--json"])
+    assert args.func(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["failed"] == 0
+    assert payload["total"] == len(FIXTURES) + len(AGENT_FIXTURES)

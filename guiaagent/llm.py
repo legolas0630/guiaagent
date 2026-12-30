@@ -8,9 +8,11 @@ provider-specific response_format flag.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 import json
 import re
-from typing import Any
+from typing import Any, Iterator
 
 import httpx
 
@@ -24,6 +26,34 @@ class LLMError(RuntimeError):
 #: Per-request budget for the provider. Kept named so tests can shorten it and
 #: so a hung endpoint can never pin the UI request open indefinitely.
 REQUEST_TIMEOUT = 90.0
+
+_API_KEY_OVERRIDE: ContextVar[str | None] = ContextVar("guiaagent_api_key_override", default=None)
+_USE_API_KEY_OVERRIDE: ContextVar[bool] = ContextVar("guiaagent_use_api_key_override", default=False)
+_TIMEOUT_OVERRIDE: ContextVar[float | None] = ContextVar("guiaagent_timeout_override", default=None)
+
+
+@contextmanager
+def override_api_key(api_key: str | None) -> Iterator[None]:
+    """Temporarily override the API key within the current execution context."""
+
+    use_token = _USE_API_KEY_OVERRIDE.set(True)
+    key_token = _API_KEY_OVERRIDE.set(api_key)
+    try:
+        yield
+    finally:
+        _API_KEY_OVERRIDE.reset(key_token)
+        _USE_API_KEY_OVERRIDE.reset(use_token)
+
+
+@contextmanager
+def override_timeout(timeout: float | None) -> Iterator[None]:
+    """Temporarily override the HTTP timeout within the current execution context."""
+
+    token = _TIMEOUT_OVERRIDE.set(timeout)
+    try:
+        yield
+    finally:
+        _TIMEOUT_OVERRIDE.reset(token)
 
 
 def _snippet(text: str, limit: int = 400) -> str:
@@ -41,7 +71,7 @@ def _post_chat(
 ) -> tuple[str, list[dict[str, Any]]]:
     if settings.mock:
         raise LLMError("Demo mode is enabled; connect a model or enable live mode.")
-    api_key = get_api_key()
+    api_key = _API_KEY_OVERRIDE.get() if _USE_API_KEY_OVERRIDE.get() else get_api_key()
     if not api_key and not is_local_base_url(settings.base_url):
         raise LLMError(
             "No API key configured. Add one in Settings, use a local "
@@ -63,9 +93,12 @@ def _post_chat(
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
 
+    timeout = _TIMEOUT_OVERRIDE.get()
+    effective_timeout = REQUEST_TIMEOUT if timeout is None else timeout
+
     try:
         response = httpx.post(
-            url, json=payload, headers=headers, timeout=REQUEST_TIMEOUT
+            url, json=payload, headers=headers, timeout=effective_timeout
         )
     except httpx.HTTPError as exc:
         raise LLMError(f"Could not reach the model provider: {exc}") from exc

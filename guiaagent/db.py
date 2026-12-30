@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -131,6 +132,40 @@ CREATE TABLE IF NOT EXISTS workflow_templates (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS clients (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    company TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    locale TEXT NOT NULL DEFAULT 'es',
+    currency TEXT NOT NULL DEFAULT 'MXN',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS snippets (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'general',
+    locale TEXT NOT NULL DEFAULT 'es',
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS time_entries (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    description TEXT NOT NULL,
+    minutes INTEGER NOT NULL,
+    billable INTEGER NOT NULL DEFAULT 1,
+    entry_date TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS agent_runs (
     id TEXT PRIMARY KEY,
     agent_id TEXT NOT NULL,
@@ -169,6 +204,8 @@ def init_db() -> None:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "agent_id" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN agent_id TEXT")
+        if "client_id" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN client_id TEXT")
         if "memories_used" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN memories_used TEXT")
         if "followup" not in columns:
@@ -193,6 +230,18 @@ def init_db() -> None:
             conn.execute("ALTER TABLE sessions ADD COLUMN followup_at TEXT")
         if "selected_quote" not in columns:
             conn.execute("ALTER TABLE sessions ADD COLUMN selected_quote TEXT")
+        if "followup_sequence" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN followup_sequence TEXT")
+        if "checklist" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN checklist TEXT")
+        if "payment_schedule" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN payment_schedule TEXT")
+        if "tags" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN tags TEXT")
+        if "pinned" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+        if "change_orders" not in columns:
+            conn.execute("ALTER TABLE sessions ADD COLUMN change_orders TEXT")
         write_columns = {
             row[1]
             for row in conn.execute(
@@ -292,11 +341,11 @@ def import_session_backup(
         conn.execute(
             """
             INSERT INTO sessions (
-                id, title, input_text, locale, status, agent_id, extraction, draft,
+                id, title, input_text, locale, status, agent_id, client_id, extraction, draft,
                 extraction_at, draft_at, quote_options_at, followup_at, selected_quote,
-                approved_at, approval_note, changes_note, changes_requested_at,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                followup_sequence, checklist, payment_schedule, tags, pinned, change_orders,
+                approved_at, approval_note, changes_note, changes_requested_at, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 session_id,
@@ -305,6 +354,7 @@ def import_session_backup(
                 locale,
                 status,
                 session.get("agent_id"),
+                session.get("client_id"),
                 _json_mapping(session.get("extraction")),
                 json.dumps(draft, ensure_ascii=False),
                 session.get("extraction_at"),
@@ -312,6 +362,16 @@ def import_session_backup(
                 session.get("quote_options_at"),
                 session.get("followup_at"),
                 _json_mapping(session.get("selected_quote")),
+                _json_mapping(session.get("followup_sequence")),
+                json.dumps(session.get("checklist"), ensure_ascii=False)
+                if isinstance(session.get("checklist"), list)
+                else None,
+                _json_mapping(session.get("payment_schedule")),
+                json.dumps(_normalize_tags(session.get("tags")), ensure_ascii=False),
+                1 if session.get("pinned") else 0,
+                json.dumps(session.get("change_orders"), ensure_ascii=False)
+                if isinstance(session.get("change_orders"), list)
+                else None,
                 session.get("approved_at"),
                 session.get("approval_note"),
                 session.get("changes_note"),
@@ -337,6 +397,19 @@ def import_session_backup(
                 ),
             )
     return get_session(session_id)  # type: ignore[return-value]
+
+
+def _normalize_tags(raw: Any) -> list[str]:
+    if not isinstance(raw, list):
+        return []
+    seen: list[str] = []
+    for item in raw:
+        tag = str(item or "").strip().lower()[:40]
+        if tag and tag not in seen:
+            seen.append(tag)
+        if len(seen) >= 20:
+            break
+    return seen
 
 
 def _build_activity(session: dict[str, Any]) -> list[dict[str, Any]]:
@@ -396,6 +469,13 @@ def _build_activity(session: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
+    raw_checklist = (
+        _json_or_none(row["checklist"]) if "checklist" in row.keys() else None
+    )
+    raw_tags = _json_or_none(row["tags"]) if "tags" in row.keys() else None
+    raw_orders = (
+        _json_or_none(row["change_orders"]) if "change_orders" in row.keys() else None
+    )
     session = {
         "id": row["id"],
         "title": row["title"],
@@ -403,6 +483,7 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "locale": row["locale"],
         "status": row["status"],
         "agent_id": row["agent_id"] if "agent_id" in row.keys() else None,
+        "client_id": row["client_id"] if "client_id" in row.keys() else None,
         "extraction": _json_or_none(row["extraction"]),
         "draft": _json_or_none(row["draft"]),
         "created_at": row["created_at"],
@@ -433,6 +514,16 @@ def _row_to_session(row: sqlite3.Row) -> dict[str, Any]:
         "selected_quote": _json_or_none(row["selected_quote"])
         if "selected_quote" in row.keys()
         else None,
+        "followup_sequence": _json_or_none(row["followup_sequence"])
+        if "followup_sequence" in row.keys()
+        else None,
+        "checklist": raw_checklist if isinstance(raw_checklist, list) else [],
+        "payment_schedule": _json_or_none(row["payment_schedule"])
+        if "payment_schedule" in row.keys()
+        else None,
+        "tags": _normalize_tags(raw_tags),
+        "pinned": bool(row["pinned"]) if "pinned" in row.keys() and row["pinned"] else False,
+        "change_orders": raw_orders if isinstance(raw_orders, list) else [],
     }
     session["activity"] = _build_activity(session)
     return session
@@ -442,6 +533,7 @@ def create_session(
     input_text: str,
     locale: str = "es",
     agent_id: str | None = None,
+    client_id: str | None = None,
 ) -> dict[str, Any]:
     session_id = uuid.uuid4().hex
     now = _now()
@@ -449,10 +541,10 @@ def create_session(
     with get_conn() as conn:
         conn.execute(
             """
-            INSERT INTO sessions (id, title, input_text, locale, status, agent_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'running', ?, ?, ?)
+            INSERT INTO sessions (id, title, input_text, locale, status, agent_id, client_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?)
             """,
-            (session_id, title, input_text, locale, agent_id, now, now),
+            (session_id, title, input_text, locale, agent_id, client_id, now, now),
         )
         conn.execute(
             "INSERT INTO messages (session_id, role, content, kind, created_at) VALUES (?, ?, ?, 'user', ?)",
@@ -486,11 +578,12 @@ def duplicate_session(session_id: str) -> dict[str, Any] | None:
         conn.execute(
             """
             INSERT INTO sessions (
-                id, title, input_text, locale, status, agent_id, extraction, draft,
+                id, title, input_text, locale, status, agent_id, client_id, extraction, draft,
                 extraction_at, draft_at, quote_options_at, followup_at, selected_quote,
                 created_at, updated_at, approved_at, approval_note, changes_note,
-                changes_requested_at, memories_used, quote_options, followup
-            ) VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?)
+                changes_requested_at, memories_used, quote_options, followup, followup_sequence,
+                checklist, payment_schedule
+            ) VALUES (?, ?, ?, ?, 'ready', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?)
             """,
             (
                 new_id,
@@ -498,6 +591,7 @@ def duplicate_session(session_id: str) -> dict[str, Any] | None:
                 source["input_text"],
                 source["locale"],
                 source.get("agent_id"),
+                source.get("client_id"),
                 json.dumps(source.get("extraction"), ensure_ascii=False)
                 if source.get("extraction") is not None
                 else None,
@@ -521,6 +615,15 @@ def duplicate_session(session_id: str) -> dict[str, Any] | None:
                 else None,
                 json.dumps(source.get("followup"), ensure_ascii=False)
                 if source.get("followup") is not None
+                else None,
+                json.dumps(source.get("followup_sequence"), ensure_ascii=False)
+                if source.get("followup_sequence") is not None
+                else None,
+                json.dumps(source.get("checklist"), ensure_ascii=False)
+                if source.get("checklist") is not None
+                else None,
+                json.dumps(source.get("payment_schedule"), ensure_ascii=False)
+                if source.get("payment_schedule") is not None
                 else None,
             ),
         )
@@ -734,18 +837,312 @@ def add_message(session_id: str, role: str, content: str, kind: str = "text") ->
         )
 
 
-def list_sessions(limit: int = 20) -> list[dict[str, Any]]:
+def update_session_meta(
+    session_id: str,
+    *,
+    title: str | None = None,
+    tags: list[str] | None = None,
+    pinned: bool | None = None,
+    client_id: str | None = None,
+    update_client_id: bool = False,
+) -> dict[str, Any] | None:
+    updates: dict[str, Any] = {}
+    if title is not None:
+        cleaned = title.strip()
+        if not cleaned:
+            raise ValueError("Title cannot be empty.")
+        updates["title"] = cleaned[:80]
+    if tags is not None:
+        updates["tags"] = json.dumps(_normalize_tags(tags), ensure_ascii=False)
+    if pinned is not None:
+        updates["pinned"] = 1 if pinned else 0
+    if update_client_id:
+        updates["client_id"] = (client_id or "").strip() or None
+    if not updates:
+        return get_session(session_id)
+    updates["updated_at"] = _now()
+    assignments = ", ".join(f"{key} = ?" for key in updates)
+    with get_conn() as conn:
+        cursor = conn.execute(
+            f"UPDATE sessions SET {assignments} WHERE id = ?",
+            (*updates.values(), session_id),
+        )
+    if cursor.rowcount == 0:
+        return None
+    return get_session(session_id)
+
+
+def list_sessions(
+    limit: int = 20,
+    *,
+    search: str | None = None,
+    status: str | None = None,
+    locale: str | None = None,
+    client_id: str | None = None,
+    tag: str | None = None,
+    pinned: bool | None = None,
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status and status.strip():
+        clauses.append("status = ?")
+        params.append(status.strip())
+    if locale and locale.strip():
+        clauses.append("locale = ?")
+        params.append(locale.strip().lower()[:2])
+    if client_id and client_id.strip():
+        clauses.append("client_id = ?")
+        params.append(client_id.strip())
+    if pinned is not None:
+        clauses.append("pinned = ?")
+        params.append(1 if pinned else 0)
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append("(title LIKE ? OR input_text LIKE ?)")
+        params.extend([like, like])
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    fetch_limit = max(limit * 3, 200) if (tag and tag.strip()) else limit
     with get_conn() as conn:
         rows = conn.execute(
-            """
-            SELECT id, title, status, created_at, substr(input_text, 1, 120) AS preview
+            f"""
+            SELECT id, title, status, locale, client_id, tags, pinned, created_at,
+                   substr(input_text, 1, 120) AS preview
             FROM sessions
-            ORDER BY created_at DESC
+            {where}
+            ORDER BY pinned DESC, created_at DESC
             LIMIT ?
             """,
-            (limit,),
+            (*params, fetch_limit),
+        ).fetchall()
+    items: list[dict[str, Any]] = []
+    wanted_tag = tag.strip().lower() if tag and tag.strip() else ""
+    for row in rows:
+        item = dict(row)
+        item["tags"] = _normalize_tags(_json_or_none(item.get("tags")))
+        item["pinned"] = bool(item.get("pinned"))
+        if wanted_tag and wanted_tag not in item["tags"]:
+            continue
+        items.append(item)
+        if len(items) >= limit:
+            break
+    return items
+
+
+def list_snippets(
+    *,
+    category: str | None = None,
+    locale: str | None = None,
+    search: str | None = None,
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if category and category.strip():
+        clauses.append("category = ?")
+        params.append(category.strip().lower())
+    if locale and locale.strip():
+        clauses.append("locale = ?")
+        params.append(locale.strip().lower()[:2])
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append("(title LIKE ? OR body LIKE ? OR category LIKE ?)")
+        params.extend([like, like, like])
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM snippets {where} ORDER BY category COLLATE NOCASE, title COLLATE NOCASE",
+            params,
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def get_snippet(snippet_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute("SELECT * FROM snippets WHERE id = ?", (snippet_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_snippet(
+    *,
+    title: str,
+    body: str,
+    category: str = "general",
+    locale: str = "es",
+    snippet_id: str | None = None,
+) -> dict[str, Any]:
+    clean_title = title.strip()
+    clean_body = body.strip()
+    if not clean_title:
+        raise ValueError("Snippet title cannot be empty.")
+    if not clean_body:
+        raise ValueError("Snippet body cannot be empty.")
+    sid = (snippet_id or "").strip() or uuid.uuid4().hex
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO snippets (id, title, category, locale, body, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sid,
+                clean_title[:120],
+                (category or "general").strip().lower()[:40] or "general",
+                (locale or "es").strip().lower()[:5],
+                clean_body[:4000],
+                now,
+                now,
+            ),
+        )
+    return get_snippet(sid)  # type: ignore[return-value]
+
+
+def update_snippet(snippet_id: str, **fields: Any) -> dict[str, Any] | None:
+    allowed = {"title", "category", "locale", "body"}
+    updates: dict[str, Any] = {}
+    for key, value in fields.items():
+        if key not in allowed or value is None:
+            continue
+        text = str(value).strip()
+        if key in {"title", "body"} and not text:
+            raise ValueError(f"Snippet {key} cannot be empty.")
+        if key == "category":
+            updates[key] = text.lower()[:40] or "general"
+        elif key == "locale":
+            updates[key] = text.lower()[:5]
+        elif key == "title":
+            updates[key] = text[:120]
+        else:
+            updates[key] = text[:4000]
+    if not updates:
+        return get_snippet(snippet_id)
+    updates["updated_at"] = _now()
+    assignments = ", ".join(f"{key} = ?" for key in updates)
+    with get_conn() as conn:
+        cursor = conn.execute(
+            f"UPDATE snippets SET {assignments} WHERE id = ?",
+            (*updates.values(), snippet_id),
+        )
+    if cursor.rowcount == 0:
+        return None
+    return get_snippet(snippet_id)
+
+
+def delete_snippet(snippet_id: str) -> bool:
+    with get_conn() as conn:
+        cursor = conn.execute("DELETE FROM snippets WHERE id = ?", (snippet_id,))
+    return cursor.rowcount > 0
+
+
+def list_clients(search: str | None = None) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if search and search.strip():
+        like = f"%{search.strip()}%"
+        clauses.append("(c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ? OR c.notes LIKE ?)")
+        params.extend([like, like, like, like])
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT c.*,
+              (SELECT COUNT(*) FROM sessions s WHERE s.client_id = c.id) AS session_count
+            FROM clients c
+            {where}
+            ORDER BY c.name COLLATE NOCASE ASC
+            """,
+            params,
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_client(client_id: str) -> dict[str, Any] | None:
+    with get_conn() as conn:
+        row = conn.execute(
+            """
+            SELECT c.*,
+              (SELECT COUNT(*) FROM sessions s WHERE s.client_id = c.id) AS session_count
+            FROM clients c
+            WHERE c.id = ?
+            """,
+            (client_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def create_client(
+    *,
+    name: str,
+    company: str = "",
+    email: str = "",
+    phone: str = "",
+    locale: str = "es",
+    currency: str = "MXN",
+    notes: str = "",
+    client_id: str | None = None,
+) -> dict[str, Any]:
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Client name cannot be empty.")
+    cid = (client_id or "").strip() or uuid.uuid4().hex
+    now = _now()
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO clients (id, name, company, email, phone, locale, currency, notes, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                cid,
+                clean_name[:120],
+                company.strip()[:120],
+                email.strip()[:160],
+                phone.strip()[:60],
+                (locale or "es").strip().lower()[:5],
+                (currency or "MXN").strip().upper()[:10],
+                notes.strip()[:2000],
+                now,
+                now,
+            ),
+        )
+    return get_client(cid)  # type: ignore[return-value]
+
+
+def update_client(client_id: str, **fields: Any) -> dict[str, Any] | None:
+    allowed = {"name", "company", "email", "phone", "locale", "currency", "notes"}
+    updates: dict[str, Any] = {}
+    for key, value in fields.items():
+        if key not in allowed or value is None:
+            continue
+        text = str(value).strip()
+        if key == "name":
+            if not text:
+                raise ValueError("Client name cannot be empty.")
+            updates[key] = text[:120]
+        elif key == "currency":
+            updates[key] = text.upper()[:10]
+        elif key == "locale":
+            updates[key] = text.lower()[:5]
+        else:
+            updates[key] = text[:2000]
+    if not updates:
+        return get_client(client_id)
+    updates["updated_at"] = _now()
+    assignments = ", ".join(f"{key} = ?" for key in updates)
+    with get_conn() as conn:
+        cursor = conn.execute(
+            f"UPDATE clients SET {assignments} WHERE id = ?",
+            (*updates.values(), client_id),
+        )
+    if cursor.rowcount == 0:
+        return None
+    return get_client(client_id)
+
+
+def delete_client(client_id: str) -> bool:
+    with get_conn() as conn:
+        conn.execute("UPDATE sessions SET client_id = NULL WHERE client_id = ?", (client_id,))
+        cursor = conn.execute("DELETE FROM clients WHERE id = ?", (client_id,))
+    return cursor.rowcount > 0
 
 
 def add_memory(key: str, value: str) -> None:
@@ -819,6 +1216,53 @@ def save_followup(session_id: str, followup: dict[str, Any]) -> None:
             "UPDATE sessions SET followup = ?, followup_at = ?, updated_at = ? "
             "WHERE id = ?",
             (json.dumps(followup, ensure_ascii=False), _now(), _now(), session_id),
+        )
+
+
+def save_followup_sequence(session_id: str, sequence: dict[str, Any]) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET followup_sequence = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(sequence, ensure_ascii=False), _now(), session_id),
+        )
+
+
+def save_checklist(session_id: str, items: list[dict[str, Any]]) -> None:
+    cleaned: list[dict[str, Any]] = []
+    for idx, raw in enumerate(items):
+        if not isinstance(raw, dict):
+            continue
+        text = str(raw.get("text") or "").strip()
+        if not text:
+            continue
+        cleaned.append(
+            {
+                "id": str(raw.get("id") or f"item-{idx + 1}"),
+                "text": text[:300],
+                "kind": str(raw.get("kind") or "task"),
+                "done": bool(raw.get("done")),
+            }
+        )
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET checklist = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(cleaned, ensure_ascii=False), _now(), session_id),
+        )
+
+
+def save_payment_schedule(session_id: str, schedule: dict[str, Any]) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET payment_schedule = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(schedule, ensure_ascii=False), _now(), session_id),
+        )
+
+
+def save_change_orders(session_id: str, orders: list[dict[str, Any]]) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE sessions SET change_orders = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(orders, ensure_ascii=False), _now(), session_id),
         )
 
 
@@ -1322,22 +1766,55 @@ def get_pending_write(write_id: str) -> dict[str, Any] | None:
     return _pending_row(row) if row else None
 
 
-def list_write_decisions(limit: int = 100) -> list[dict[str, Any]]:
+def list_write_decisions(
+    limit: int = 100,
+    *,
+    decision: str | None = None,
+    tool: str | None = None,
+    search: str | None = None,
+) -> list[dict[str, Any]]:
+    clauses = ["w.status IN ('approved', 'rejected')"]
+    params: list[Any] = []
+    if decision in ("approved", "rejected"):
+        clauses.append("w.status = ?")
+        params.append(decision)
+    if tool and tool.strip():
+        clauses.append("w.tool_name = ?")
+        params.append(tool.strip())
+    where = " AND ".join(clauses)
     with get_conn() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT w.*,
               r.message AS run_message,
               r.status AS run_status
             FROM agent_pending_writes w
             LEFT JOIN agent_runs r ON r.id = w.run_id
-            WHERE w.status IN ('approved', 'rejected')
+            WHERE {where}
             ORDER BY COALESCE(w.decided_at, w.created_at) DESC
             LIMIT ?
             """,
-            (limit,),
+            (*params, limit if not search else max(limit * 4, 500)),
         ).fetchall()
-    return [_pending_row(row) for row in rows]
+    items = [_pending_row(row) for row in rows]
+    query = (search or "").strip().lower()
+    if query:
+        filtered: list[dict[str, Any]] = []
+        for item in items:
+            haystack = " ".join(
+                [
+                    str(item.get("tool_name") or ""),
+                    str(item.get("run_message") or ""),
+                    json.dumps(item.get("args") or {}, ensure_ascii=False),
+                    json.dumps(item.get("result") or {}, ensure_ascii=False),
+                ]
+            ).lower()
+            if query in haystack:
+                filtered.append(item)
+                if len(filtered) >= limit:
+                    break
+        return filtered
+    return items[:limit]
 
 
 def stage_pending_write(
@@ -1410,6 +1887,19 @@ def resolve_pending_write(
     return get_pending_write(write_id)
 
 
+def resolve_all_pending_writes(
+    run_id: str, action: str, reason: str | None = None
+) -> list[dict[str, Any]]:
+    resolved: list[dict[str, Any]] = []
+    for item in list_pending_writes(run_id):
+        if item["status"] != "pending":
+            continue
+        updated = resolve_pending_write(run_id, item["id"], action, reason=reason)
+        if updated:
+            resolved.append(updated)
+    return resolved
+
+
 def get_agent_run(run_id: str) -> dict[str, Any] | None:
     with get_conn() as conn:
         row = conn.execute(
@@ -1446,3 +1936,269 @@ def get_agent_run(run_id: str) -> dict[str, Any] | None:
         item["steps"].append(step)
     item["pending_writes"] = list_pending_writes(run_id)
     return item
+
+
+def _parse_money_amount(text: str) -> float | None:
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    # Handle dot-thousands with optional comma-decimal (e.g. "R$ 12.000" or "12.000,50")
+    dot_thousands = re.search(r"\b\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?\b", raw)
+    if dot_thousands:
+        token = dot_thousands.group(0).replace(".", "").replace(",", ".")
+        try:
+            return float(token)
+        except ValueError:
+            pass
+    match = re.search(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", raw)
+    if not match:
+        return None
+    try:
+        return float(match.group(0).replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _detect_currency(text: str, locale: str = "es", fallback: str = "") -> str:
+    upper = str(text or "").upper()
+    if "MXN" in upper or "MEXICANO" in upper:
+        return "MXN"
+    if "COP" in upper:
+        return "COP"
+    if "ARS" in upper:
+        return "ARS"
+    if "CLP" in upper:
+        return "CLP"
+    if "PEN" in upper or "SOLES" in upper or "S/" in upper:
+        return "PEN"
+    if "BRL" in upper or "REAIS" in upper or "R$" in upper:
+        return "BRL"
+    if "USD" in upper or "DÓLAR" in upper or "DOLAR" in upper:
+        return "USD"
+    if fallback:
+        return fallback.upper()
+    low = (locale or "es").lower()
+    if low.startswith("pt"):
+        return "BRL"
+    if low.startswith("en"):
+        return "USD"
+    return "MXN"
+
+
+def get_analytics() -> dict[str, Any]:
+    """Compute local-only pipeline analytics across sessions, clients, templates, and write audit."""
+
+    with get_conn() as conn:
+        session_rows = conn.execute(
+            "SELECT status, locale, extraction, draft, selected_quote FROM sessions"
+        ).fetchall()
+        clients_count = conn.execute("SELECT COUNT(*) FROM clients").fetchone()[0]
+        memories_count = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
+        custom_templates_count = conn.execute(
+            "SELECT COUNT(*) FROM workflow_templates"
+        ).fetchone()[0]
+        agent_runs_count = conn.execute("SELECT COUNT(*) FROM agent_runs").fetchone()[0]
+        write_rows = conn.execute(
+            "SELECT status, COUNT(*) AS cnt FROM agent_pending_writes "
+            "WHERE status IN ('approved', 'rejected') GROUP BY status"
+        ).fetchall()
+        time_row = conn.execute(
+            "SELECT COALESCE(SUM(minutes), 0) AS total_min, "
+            "COALESCE(SUM(CASE WHEN billable != 0 THEN minutes ELSE 0 END), 0) AS billable_min "
+            "FROM time_entries"
+        ).fetchone()
+
+    total = len(session_rows)
+    status_counts = {"ready": 0, "approved": 0, "changes_requested": 0}
+    by_locale = {"es": 0, "pt": 0, "en": 0}
+    pipeline_by_currency: dict[str, float] = {}
+    template_counts: dict[str, dict[str, Any]] = {}
+
+    for row in session_rows:
+        st = row["status"]
+        if st in status_counts:
+            status_counts[st] += 1
+        loc = (row["locale"] or "es").lower()[:2]
+        if loc in by_locale:
+            by_locale[loc] += 1
+
+        extraction = _json_or_none(row["extraction"]) or {}
+        draft = _json_or_none(row["draft"]) or {}
+        selected_quote = _json_or_none(row["selected_quote"]) or {}
+        draft_quote = draft.get("quote") if isinstance(draft.get("quote"), dict) else {}
+
+        raw_amount = (
+            selected_quote.get("investment")
+            or draft_quote.get("amount")
+            or extraction.get("budget")
+            or ""
+        )
+        amount = _parse_money_amount(str(raw_amount))
+        if amount is not None and amount > 0:
+            currency = _detect_currency(
+                str(raw_amount),
+                locale=loc,
+                fallback=str(draft_quote.get("currency") or ""),
+            )
+            pipeline_by_currency[currency] = round(
+                pipeline_by_currency.get(currency, 0.0) + amount, 2
+            )
+
+        tpl = extraction.get("template") or draft.get("template")
+        if isinstance(tpl, dict) and tpl.get("id"):
+            tid = str(tpl["id"])
+            entry = template_counts.setdefault(
+                tid, {"id": tid, "name": str(tpl.get("name") or tid), "count": 0}
+            )
+            entry["count"] += 1
+
+    # Convert whole-number floats to ints for cleaner display
+    clean_pipeline: dict[str, int | float] = {
+        cur: int(val) if float(val).is_integer() else val
+        for cur, val in sorted(pipeline_by_currency.items())
+    }
+
+    top_templates = sorted(
+        template_counts.values(), key=lambda item: (-item["count"], item["id"])
+    )[:5]
+
+    write_decisions = {"approved": 0, "rejected": 0}
+    for row in write_rows:
+        write_decisions[row["status"]] = int(row["cnt"])
+
+    total_minutes = int(time_row["total_min"] or 0) if time_row else 0
+    billable_minutes = int(time_row["billable_min"] or 0) if time_row else 0
+
+    approval_rate = round((status_counts["approved"] / total) * 100, 1) if total else 0.0
+    return {
+        "sessions": {
+            "total": total,
+            "ready": status_counts["ready"],
+            "approved": status_counts["approved"],
+            "changes_requested": status_counts["changes_requested"],
+            "approval_rate": approval_rate,
+        },
+        "pipeline_by_currency": clean_pipeline,
+        "by_locale": by_locale,
+        "top_templates": top_templates,
+        "counts": {
+            "clients": int(clients_count),
+            "memories": int(memories_count),
+            "custom_templates": int(custom_templates_count),
+            "agent_runs": int(agent_runs_count),
+        },
+        "write_decisions": write_decisions,
+        "time_tracked": {
+            "total_minutes": total_minutes,
+            "billable_minutes": billable_minutes,
+            "total_hours": round(total_minutes / 60.0, 2),
+        },
+    }
+
+
+def list_time_entries(session_id: str) -> list[dict[str, Any]]:
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM time_entries WHERE session_id = ? ORDER BY created_at DESC, id DESC",
+            (session_id,),
+        ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "session_id": row["session_id"],
+            "description": row["description"],
+            "minutes": int(row["minutes"]),
+            "billable": bool(row["billable"]),
+            "entry_date": row["entry_date"],
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
+def add_time_entry(
+    session_id: str,
+    *,
+    description: str,
+    minutes: int,
+    billable: bool = True,
+    entry_date: str | None = None,
+) -> dict[str, Any]:
+    clean_desc = description.strip()
+    if not clean_desc:
+        raise ValueError("Time entry description cannot be empty.")
+    if not isinstance(minutes, int) or minutes <= 0 or minutes > 24 * 60:
+        raise ValueError("Minutes must be between 1 and 1440.")
+    entry_id = uuid.uuid4().hex
+    now = _now()
+    day = (entry_date or "").strip()[:10] or now[:10]
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO time_entries (id, session_id, description, minutes, billable, entry_date, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (entry_id, session_id, clean_desc[:240], minutes, 1 if billable else 0, day, now),
+        )
+    return {
+        "id": entry_id,
+        "session_id": session_id,
+        "description": clean_desc[:240],
+        "minutes": minutes,
+        "billable": bool(billable),
+        "entry_date": day,
+        "created_at": now,
+    }
+
+
+def delete_time_entry(session_id: str, entry_id: str) -> bool:
+    with get_conn() as conn:
+        cursor = conn.execute(
+            "DELETE FROM time_entries WHERE id = ? AND session_id = ?",
+            (entry_id, session_id),
+        )
+    return cursor.rowcount > 0
+
+
+def get_session_time_summary(session_id: str) -> dict[str, Any] | None:
+    session = get_session(session_id)
+    if not session:
+        return None
+    entries = list_time_entries(session_id)
+    total_minutes = sum(item["minutes"] for item in entries)
+    billable_minutes = sum(item["minutes"] for item in entries if item["billable"])
+    total_hours = round(total_minutes / 60.0, 2)
+
+    extraction = session.get("extraction") or {}
+    draft = session.get("draft") or {}
+    selected_quote = session.get("selected_quote") or {}
+    draft_quote = draft.get("quote") if isinstance(draft.get("quote"), dict) else {}
+    raw_amount = (
+        selected_quote.get("investment")
+        or draft_quote.get("amount")
+        or extraction.get("budget")
+        or ""
+    )
+    budget = _parse_money_amount(str(raw_amount))
+    currency = _detect_currency(
+        str(raw_amount),
+        locale=str(session.get("locale") or "es"),
+        fallback=str(draft_quote.get("currency") or ""),
+    )
+    clean_budget: int | float | None = None
+    if budget is not None and budget > 0:
+        clean_budget = int(budget) if float(budget).is_integer() else round(budget, 2)
+    effective_rate = (
+        round(budget / (billable_minutes / 60.0), 2)
+        if (budget is not None and budget > 0 and billable_minutes > 0)
+        else None
+    )
+    return {
+        "entries": entries,
+        "total_minutes": total_minutes,
+        "billable_minutes": billable_minutes,
+        "total_hours": total_hours,
+        "estimated_budget": clean_budget,
+        "currency": currency,
+        "effective_hourly_rate": effective_rate,
+    }

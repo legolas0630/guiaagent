@@ -48,6 +48,8 @@ const els = {
   agentsStatus: $("#agentsStatus"),
   refreshAudit: $("#refreshAudit"),
   exportAuditBtn: $("#exportAuditBtn"),
+  auditDecisionFilter: $("#auditDecisionFilter"),
+  auditSearchInput: $("#auditSearchInput"),
   writeAudit: $("#writeAudit"),
   writeAuditMessage: $("#writeAuditMessage"),
 };
@@ -436,6 +438,21 @@ function showRunTranscript(run) {
   renderPendingWrites(run);
 }
 
+function formatDiffHtml(diff) {
+  const text = String(diff || "");
+  if (!text) return '<span class="diff-line">(no diff)</span>';
+  return text
+    .split("\n")
+    .map((line) => {
+      let cls = "diff-line";
+      if (line.startsWith("+") && !line.startsWith("+++")) cls += " diff-add";
+      else if (line.startsWith("-") && !line.startsWith("---")) cls += " diff-del";
+      else if (line.startsWith("@@")) cls += " diff-hunk";
+      return `<span class="${cls}">${escapeHtml(line)}</span>`;
+    })
+    .join("");
+}
+
 function renderPendingWrites(run) {
   if (!els.pendingWrites) return;
   const pending = (run.pending_writes || []).filter((item) => item.status === "pending");
@@ -445,22 +462,63 @@ function renderPendingWrites(run) {
     return;
   }
   els.pendingWrites.classList.remove("hidden");
-  els.pendingWrites.innerHTML = pending
-    .map(
-      (item) => `
-        <div class="pending-write">
+  const batchBar =
+    pending.length > 1
+      ? `
+        <div class="pending-batch-bar">
+          <strong>${pending.length} pending write(s)</strong>
           <div class="row">
-            <strong>${escapeHtml(item.tool_name)}</strong>
-            <span>${escapeHtml(item.args?.path || "")}</span>
+            <button class="ghost" type="button" data-reject-all="1">Reject all (${pending.length})</button>
+            <button class="primary" type="button" data-approve-all="1">Approve all (${pending.length})</button>
           </div>
-          <pre>${escapeHtml(item.diff || "")}</pre>
-          <div class="row">
-            <button class="ghost" type="button" data-reject="${escapeHtml(item.id)}">Reject</button>
-            <button class="primary" type="button" data-approve="${escapeHtml(item.id)}">Approve</button>
-          </div>
-        </div>`,
-    )
-    .join("");
+        </div>`
+      : "";
+  els.pendingWrites.innerHTML =
+    batchBar +
+    pending
+      .map(
+        (item) => `
+          <div class="pending-write">
+            <div class="row">
+              <strong>${escapeHtml(item.tool_name)}</strong>
+              <span>${escapeHtml(item.args?.path || "")}</span>
+            </div>
+            <pre>${formatDiffHtml(item.diff || "")}</pre>
+            <div class="row">
+              <button class="ghost" type="button" data-reject="${escapeHtml(item.id)}">Reject</button>
+              <button class="primary" type="button" data-approve="${escapeHtml(item.id)}">Approve</button>
+            </div>
+          </div>`,
+      )
+      .join("");
+}
+
+async function resolveAllPendingWrites(action) {
+  if (!activeRunId) return;
+  let reason = null;
+  if (action === "reject") {
+    const answer = window.prompt(
+      "Reason for rejecting all pending writes (optional):",
+      "",
+    );
+    if (answer === null) return;
+    reason = answer.trim() || null;
+  }
+  try {
+    const endpoint =
+      action === "approve"
+        ? `/api/agent-runs/${activeRunId}/writes/approve-all`
+        : `/api/agent-runs/${activeRunId}/writes/reject-all`;
+    const updated = await api(endpoint, {
+      method: "POST",
+      body: action === "reject" ? { reason } : {},
+    });
+    showRunTranscript(updated);
+  } catch (error) {
+    els.runMessage.textContent = error.message;
+  } finally {
+    await loadWriteAudit();
+  }
 }
 
 async function resolvePendingWrite(writeId, action) {
@@ -490,14 +548,29 @@ async function resolvePendingWrite(writeId, action) {
   }
 }
 
+function auditFilterSuffix() {
+  const params = new URLSearchParams();
+  const decision = els.auditDecisionFilter?.value?.trim();
+  const search = els.auditSearchInput?.value?.trim();
+  if (decision) params.set("decision", decision);
+  if (search) params.set("search", search);
+  const query = params.toString();
+  return query ? `&${query}` : "";
+}
+
 async function loadWriteAudit() {
   if (!els.writeAudit) return;
   try {
-    const data = await api("/api/write-decisions?limit=100");
+    const data = await api(`/api/write-decisions?limit=100${auditFilterSuffix()}`);
     const writes = data.writes || [];
+    const summary = data.summary || {
+      total: writes.length,
+      approved: writes.filter((item) => item.status === "approved").length,
+      rejected: writes.filter((item) => item.status === "rejected").length,
+    };
     if (!writes.length) {
-      els.writeAudit.innerHTML = '<p class="muted">No write decisions yet.</p>';
-      els.writeAuditMessage.textContent = "";
+      els.writeAudit.innerHTML = '<p class="muted">No matching write decisions.</p>';
+      els.writeAuditMessage.textContent = "0 decisions.";
       return;
     }
     els.writeAudit.innerHTML = writes
@@ -521,7 +594,8 @@ async function loadWriteAudit() {
           </div>`;
       })
       .join("");
-    els.writeAuditMessage.textContent = `${writes.length} decision(s).`;
+    els.writeAuditMessage.textContent =
+      `${summary.total} decision(s) · ${summary.approved} approved · ${summary.rejected} rejected.`;
   } catch (error) {
     els.writeAudit.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
     els.writeAuditMessage.textContent = "";
@@ -536,7 +610,7 @@ function formatAuditDate(value) {
 
 async function downloadAudit() {
   try {
-    const data = await api("/api/write-decisions/export?limit=500");
+    const data = await api(`/api/write-decisions/export?limit=500${auditFilterSuffix()}`);
     const blob = new Blob([JSON.stringify(data, null, 2)], {
       type: "application/json",
     });
@@ -694,6 +768,12 @@ function bindEvents() {
   els.refreshHistory.addEventListener("click", () => loadRunHistory(els.runAgentId.value));
   els.refreshAudit.addEventListener("click", loadWriteAudit);
   els.exportAuditBtn.addEventListener("click", downloadAudit);
+  if (els.auditDecisionFilter) {
+    els.auditDecisionFilter.addEventListener("change", loadWriteAudit);
+  }
+  if (els.auditSearchInput) {
+    els.auditSearchInput.addEventListener("input", loadWriteAudit);
+  }
   els.downloadRunBtn.addEventListener("click", downloadRunTranscript);
   els.runHistory.addEventListener("click", (event) => {
     const row = event.target.closest("[data-history]");
@@ -709,6 +789,16 @@ function bindEvents() {
       });
   });
   els.pendingWrites.addEventListener("click", (event) => {
+    const approveAll = event.target.closest("[data-approve-all]");
+    if (approveAll) {
+      resolveAllPendingWrites("approve");
+      return;
+    }
+    const rejectAll = event.target.closest("[data-reject-all]");
+    if (rejectAll) {
+      resolveAllPendingWrites("reject");
+      return;
+    }
     const approve = event.target.closest("[data-approve]");
     if (approve) {
       resolvePendingWrite(approve.dataset.approve, "approve");

@@ -184,3 +184,107 @@ def test_write_decisions_include_approved_and_rejected(client, tmp_path):
     assert pending_run not in by_run
     response = client.get("/api/write-decisions?limit=100")
     assert len(response.json()["writes"]) == 2
+
+
+def _multi_pending_run(client, workspace, files):
+    agent = _agent(client)
+    run_id = db.create_agent_run(agent["id"], "write multiple files")
+    staged_list = []
+    for idx, (path, content) in enumerate(files, start=1):
+        staged = db.stage_pending_write(
+            run_id,
+            "guia_write_file",
+            {"path": path, "content": content},
+            str(workspace),
+            f"--- before\n+++ after\n+{content}",
+        )
+        pending_result = {
+            "ok": True,
+            "pending": True,
+            "write_id": staged["id"],
+            "path": path,
+            "diff": staged["diff"],
+        }
+        db.add_agent_step(
+            run_id,
+            idx,
+            role="tool",
+            content=json.dumps(pending_result, ensure_ascii=False),
+            tool_name="guia_write_file",
+            tool_args={"path": path, "content": content},
+            tool_result=pending_result,
+        )
+        staged_list.append(staged)
+    return run_id, staged_list
+
+
+def test_approve_all_pending_writes_executes_every_file(client, tmp_path):
+    run_id, _ = _multi_pending_run(
+        client,
+        tmp_path,
+        [("a.txt", "alpha"), ("b.txt", "beta")],
+    )
+    response = client.post(f"/api/agent-runs/{run_id}/writes/approve-all")
+    assert response.status_code == 200
+    run = response.json()
+    assert run["status"] == "completed"
+    assert run["response"] == "Writes approved."
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "alpha"
+    assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "beta"
+    assert all(item["status"] == "approved" for item in run["pending_writes"])
+
+
+def test_reject_all_pending_writes_stores_reason_and_leaves_files_untouched(client, tmp_path):
+    run_id, _ = _multi_pending_run(
+        client,
+        tmp_path,
+        [("c.txt", "gamma"), ("d.txt", "delta")],
+    )
+    response = client.post(
+        f"/api/agent-runs/{run_id}/writes/reject-all",
+        json={"reason": "Wrong target folder"},
+    )
+    assert response.status_code == 200
+    run = response.json()
+    assert run["status"] == "completed"
+    assert run["response"] == "Writes rejected."
+    assert not (tmp_path / "c.txt").exists()
+    assert not (tmp_path / "d.txt").exists()
+    assert all(item["status"] == "rejected" for item in run["pending_writes"])
+    assert all(
+        item["result"]["error"] == "Wrong target folder"
+        for item in run["pending_writes"]
+    )
+
+
+def test_batch_write_action_returns_400_when_none_pending(client, tmp_path):
+    run_id, staged = _pending_run(client, tmp_path, content="done")
+    client.post(f"/api/agent-runs/{run_id}/writes/{staged['id']}/approve")
+    assert client.post(f"/api/agent-runs/{run_id}/writes/approve-all").status_code == 400
+    assert client.post(f"/api/agent-runs/{run_id}/writes/reject-all").status_code == 400
+
+
+def test_write_decisions_supports_filters_and_summary(client, tmp_path):
+    run_a, write_a = _pending_run(client, tmp_path, content="one")
+    run_b, _ = _multi_pending_run(client, tmp_path, [("proposal.md", "two")])
+    client.post(f"/api/agent-runs/{run_a}/writes/{write_a['id']}/approve")
+    client.post(
+        f"/api/agent-runs/{run_b}/writes/reject-all",
+        json={"reason": "Hold off on proposal"},
+    )
+
+    all_resp = client.get("/api/write-decisions?limit=100").json()
+    assert all_resp["summary"] == {"total": 2, "approved": 1, "rejected": 1}
+
+    only_rejected = client.get("/api/write-decisions?decision=rejected").json()
+    assert len(only_rejected["writes"]) == 1
+    assert only_rejected["writes"][0]["status"] == "rejected"
+    assert only_rejected["summary"] == {"total": 1, "approved": 0, "rejected": 1}
+
+    searched = client.get("/api/write-decisions?search=proposal").json()
+    assert len(searched["writes"]) == 1
+    assert searched["writes"][0]["args"]["path"] == "proposal.md"
+
+    exported = client.get("/api/write-decisions/export?decision=approved").json()
+    assert exported["count"] == 1
+    assert exported["summary"] == {"total": 1, "approved": 1, "rejected": 0}

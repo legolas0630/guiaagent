@@ -19,6 +19,7 @@ MAX_TEMPLATE_NAME = 120
 MAX_TEMPLATE_DESCRIPTION = 500
 MAX_TEMPLATE_PROMPT = 4000
 PROMPT_LANGUAGES = ("es", "en")
+OPTIONAL_PROMPT_LANGUAGES = ("pt",)
 
 
 class TemplateError(Exception):
@@ -35,6 +36,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "description": "Clear offer, form, and a single next step.",
         "prompt": {
             "es": "Añade un enfoque de landing page: mensaje claro, una propuesta de valor y una llamada a la acción única.",
+            "pt": "Adicione foco de landing page: mensagem clara, proposta de valor e uma única chamada para ação.",
             "en": "Use a landing-page focus: clear message, value proposition, and one call to action.",
         },
     },
@@ -44,6 +46,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "description": "Workflow, integration, and time saved.",
         "prompt": {
             "es": "Añade un enfoque de automatización: proceso actual, pasos, herramientas y tiempo ahorrado.",
+            "pt": "Adicione foco de automação: processo atual, etapas, ferramentas e tempo economizado.",
             "en": "Use an automation focus: current process, steps, tools, and time saved.",
         },
     },
@@ -53,6 +56,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "description": "Brand story, pages, and visual tone.",
         "prompt": {
             "es": "Añade un enfoque de sitio de marca: historia, páginas, tono visual y contenido.",
+            "pt": "Adicione foco de site de marca: história, páginas, tom visual e conteúdo.",
             "en": "Use a brand-site focus: story, pages, visual tone, and content.",
         },
     },
@@ -62,6 +66,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "description": "Users, flows, data, and release scope.",
         "prompt": {
             "es": "Añade un enfoque de aplicación: usuarios, flujos, datos y alcance de lanzamiento.",
+            "pt": "Adicione foco de aplicativo: usuários, fluxos, dados e escopo de lançamento.",
             "en": "Use an app focus: users, flows, data, and release scope.",
         },
     },
@@ -71,6 +76,7 @@ TEMPLATES: list[dict[str, Any]] = [
         "description": "Questions, sources, and decisions.",
         "prompt": {
             "es": "Añade un enfoque de investigación: preguntas, fuentes y decisiones.",
+            "pt": "Adicione foco de pesquisa: perguntas, fontes e decisões.",
             "en": "Use a research focus: questions, sources, and decisions.",
         },
     },
@@ -80,7 +86,28 @@ TEMPLATES: list[dict[str, Any]] = [
         "description": "Messaging, structure, and editorial voice.",
         "prompt": {
             "es": "Añade un enfoque de contenido: mensaje, estructura y voz editorial.",
+            "pt": "Adicione foco de conteúdo: mensagem, estrutura e voz editorial.",
             "en": "Use a content focus: message, structure, and editorial voice.",
+        },
+    },
+    {
+        "id": "scoping",
+        "name": "Alcance y especificaciones",
+        "description": "In-scope, out-of-scope, assumptions, risks, and milestones.",
+        "prompt": {
+            "es": "Estructura el borrador como documento de alcance con secciones: En alcance, Fuera de alcance, Supuestos y riesgos, y Hitos.",
+            "pt": "Estruture o rascunho como documento de escopo com seções: No escopo, Fora de escopo, Premissas e riscos e Marcos.",
+            "en": "Structure the draft as a scoping document with sections: In scope, Out of scope, Assumptions & risks, and Milestones.",
+        },
+    },
+    {
+        "id": "project-notes",
+        "name": "Notas de proyecto",
+        "description": "Summary, key decisions, action items, and open questions.",
+        "prompt": {
+            "es": "Estructura el borrador como notas de proyecto con secciones: Resumen, Decisiones clave, Acciones pendientes y Preguntas abiertas.",
+            "pt": "Estruture o rascunho como notas de projeto com seções: Resumo, Decisões-chave, Próximas ações e Perguntas em aberto.",
+            "en": "Structure the draft as project notes with sections: Summary, Key decisions, Action items, and Open questions.",
         },
     },
 ]
@@ -127,9 +154,10 @@ def _normalize_template(payload: dict[str, Any]) -> dict[str, Any]:
         errors.append("prompt must be an object with 'es' and 'en' strings.")
         prompt = {}
     else:
-        unknown = sorted(set(prompt) - set(PROMPT_LANGUAGES))
+        allowed_langs = set(PROMPT_LANGUAGES) | set(OPTIONAL_PROMPT_LANGUAGES)
+        unknown = sorted(set(prompt) - allowed_langs)
         if unknown:
-            errors.append("prompt may only contain 'es' and 'en'.")
+            errors.append("prompt may only contain 'es', 'en', and optional 'pt'.")
         clean_prompt: dict[str, str] = {}
         for language in PROMPT_LANGUAGES:
             value = prompt.get(language)
@@ -143,6 +171,19 @@ def _normalize_template(payload: dict[str, Any]) -> dict[str, Any]:
                         f"prompt.{language} must be at most {MAX_TEMPLATE_PROMPT} characters."
                     )
                 clean_prompt[language] = value
+        for language in OPTIONAL_PROMPT_LANGUAGES:
+            if language in prompt and prompt[language] is not None:
+                value = prompt[language]
+                if not isinstance(value, str):
+                    errors.append(f"prompt.{language} must be a string.")
+                else:
+                    value = value.strip()
+                    if len(value) > MAX_TEMPLATE_PROMPT:
+                        errors.append(
+                            f"prompt.{language} must be at most {MAX_TEMPLATE_PROMPT} characters."
+                        )
+                    if value:
+                        clean_prompt[language] = value
         prompt = clean_prompt
 
     if raw_id is None or (isinstance(raw_id, str) and not raw_id.strip()):

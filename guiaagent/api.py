@@ -10,11 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import db
+from .diagnostics import export_clients_csv, export_sessions_csv, run_diagnostics
 from .features import capabilities, feature_list, normalize_profile
 from .agents import (
     AgentImportError,
@@ -43,7 +44,17 @@ from .templates import (
     list_templates,
     update_template,
 )
-from .workflow import MAX_CONTEXT_FILES, build_followup, build_quote_options, run_workflow
+from .workflow import (
+    MAX_CONTEXT_FILES,
+    build_change_order,
+    build_followup,
+    build_followup_sequence,
+    build_payment_schedule,
+    build_quote_comparison,
+    build_quote_options,
+    render_proposal_html,
+    run_workflow,
+)
 
 def _web_dir() -> Path:
     """Locate the static web assets.
@@ -91,8 +102,29 @@ class CreateSessionIn(BaseModel):
     locale: str = "es"
     agent_id: str | None = None
     template_id: str | None = None
+    client_id: str | None = None
     workspace_root: str = "."
     context_files: list[str] = []
+
+
+class ClientIn(BaseModel):
+    name: str
+    company: str = ""
+    email: str = ""
+    phone: str = ""
+    locale: str = "es"
+    currency: str = "MXN"
+    notes: str = ""
+
+
+class ClientUpdateIn(BaseModel):
+    name: str | None = None
+    company: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    locale: str | None = None
+    currency: str | None = None
+    notes: str | None = None
 
 
 class AgentIn(BaseModel):
@@ -169,6 +201,16 @@ class FollowupIn(BaseModel):
     template_id: str | None = None
 
 
+class FollowupSequenceIn(BaseModel):
+    note: str = ""
+    steps: int = 3
+    template_id: str | None = None
+
+
+class FollowupSequenceSaveIn(BaseModel):
+    sequence: dict[str, Any]
+
+
 class FollowupSaveIn(BaseModel):
     draft: dict[str, Any]
 
@@ -188,7 +230,12 @@ class TemplateIn(BaseModel):
 
 
 def _locale(locale: str | None) -> str:
-    return "es" if (locale or "es").lower().startswith("es") else "en"
+    low = (locale or "es").lower()
+    if low.startswith("pt"):
+        return "pt"
+    if low.startswith("en"):
+        return "en"
+    return "es"
 
 
 def _slugify(value: str) -> str:
@@ -226,6 +273,16 @@ def bootstrap() -> dict[str, Any]:
         "features": feature_list(settings.mode),
         "settings": public_settings(settings),
     }
+
+
+@app.get("/api/analytics")
+def get_analytics() -> dict[str, Any]:
+    return db.get_analytics()
+
+
+@app.get("/api/diagnostics")
+def get_diagnostics() -> dict[str, Any]:
+    return run_diagnostics()
 
 
 @app.get("/api/settings")
@@ -270,9 +327,188 @@ def test_settings() -> JSONResponse:
         return JSONResponse(status_code=502, content={"ok": False, "message": str(exc)})
 
 
+_IGNORED_WORKSPACE_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache"}
+
+
+@app.get("/api/workspace/files")
+def list_workspace_files(
+    root: str = Query("."),
+    path: str = Query("."),
+) -> dict[str, Any]:
+    from .tools import ToolError, _resolve
+
+    base = Path(root).expanduser().resolve()
+    try:
+        target = _resolve(base, path)
+    except ToolError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not target.exists() or not target.is_dir():
+        raise HTTPException(status_code=404, detail="Directory not found.")
+    entries: list[dict[str, Any]] = []
+    for child in sorted(target.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())):
+        if child.name in _IGNORED_WORKSPACE_DIRS:
+            continue
+        rel = child.resolve().relative_to(base).as_posix()
+        entries.append(
+            {
+                "name": child.name,
+                "path": rel,
+                "is_dir": child.is_dir(),
+            }
+        )
+        if len(entries) >= 200:
+            break
+    rel_dir = target.resolve().relative_to(base).as_posix()
+    return {"root": str(base), "path": rel_dir, "entries": entries}
+
+
 @app.get("/api/sessions")
-def list_sessions() -> list[dict[str, Any]]:
-    return db.list_sessions()
+def list_sessions(
+    limit: int = Query(50, ge=1, le=200),
+    search: str | None = Query(None),
+    status: str | None = Query(None),
+    locale: str | None = Query(None),
+    client_id: str | None = Query(None),
+    tag: str | None = Query(None),
+    pinned: bool | None = Query(None),
+) -> list[dict[str, Any]]:
+    return db.list_sessions(
+        limit=limit,
+        search=search,
+        status=status,
+        locale=locale,
+        client_id=client_id,
+        tag=tag,
+        pinned=pinned,
+    )
+
+
+@app.get("/api/sessions/export.csv")
+def export_sessions_csv_route() -> Response:
+    return Response(
+        content=export_sessions_csv(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="guiaagent-sessions.csv"'},
+    )
+
+
+class SnippetIn(BaseModel):
+    title: str
+    body: str
+    category: str = "general"
+    locale: str = "es"
+
+
+class SnippetUpdateIn(BaseModel):
+    title: str | None = None
+    body: str | None = None
+    category: str | None = None
+    locale: str | None = None
+
+
+@app.get("/api/snippets")
+def get_snippets(
+    category: str | None = Query(None),
+    locale: str | None = Query(None),
+    search: str | None = Query(None),
+) -> list[dict[str, Any]]:
+    return db.list_snippets(category=category, locale=locale, search=search)
+
+
+@app.post("/api/snippets", status_code=201)
+def post_snippet(payload: SnippetIn) -> dict[str, Any]:
+    try:
+        return db.create_snippet(
+            title=payload.title,
+            body=payload.body,
+            category=payload.category,
+            locale=_locale(payload.locale),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.patch("/api/snippets/{snippet_id}")
+def patch_snippet(snippet_id: str, payload: SnippetUpdateIn) -> dict[str, Any]:
+    if not db.get_snippet(snippet_id):
+        raise HTTPException(status_code=404, detail="Snippet not found.")
+    data = payload.model_dump(exclude_none=True)
+    if "locale" in data:
+        data["locale"] = _locale(data["locale"])
+    try:
+        updated = db.update_snippet(snippet_id, **data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not updated:
+        raise HTTPException(status_code=404, detail="Snippet not found.")
+    return updated
+
+
+@app.delete("/api/snippets/{snippet_id}")
+def remove_snippet(snippet_id: str) -> dict[str, bool]:
+    if not db.delete_snippet(snippet_id):
+        raise HTTPException(status_code=404, detail="Snippet not found.")
+    return {"deleted": True}
+
+
+@app.get("/api/clients")
+def get_clients(search: str | None = Query(None)) -> list[dict[str, Any]]:
+    return db.list_clients(search=search)
+
+
+@app.get("/api/clients/export.csv")
+def export_clients_csv_route() -> Response:
+    return Response(
+        content=export_clients_csv(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="guiaagent-clients.csv"'},
+    )
+
+
+@app.post("/api/clients", status_code=201)
+def post_client(payload: ClientIn) -> dict[str, Any]:
+    try:
+        return db.create_client(
+            name=payload.name,
+            company=payload.company,
+            email=payload.email,
+            phone=payload.phone,
+            locale=_locale(payload.locale),
+            currency=payload.currency,
+            notes=payload.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.patch("/api/clients/{client_id}")
+def patch_client(client_id: str, payload: ClientUpdateIn) -> dict[str, Any]:
+    if not db.get_client(client_id):
+        raise HTTPException(status_code=404, detail="Client not found.")
+    data = payload.model_dump(exclude_none=True)
+    if "locale" in data:
+        data["locale"] = _locale(data["locale"])
+    try:
+        updated = db.update_client(client_id, **data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not updated:
+        raise HTTPException(status_code=404, detail="Client not found.")
+    return updated
+
+
+@app.delete("/api/clients/{client_id}")
+def remove_client(client_id: str) -> dict[str, bool]:
+    if not db.delete_client(client_id):
+        raise HTTPException(status_code=404, detail="Client not found.")
+    return {"deleted": True}
+
+
+@app.get("/api/clients/{client_id}/sessions")
+def list_client_sessions(client_id: str) -> list[dict[str, Any]]:
+    if not db.get_client(client_id):
+        raise HTTPException(status_code=404, detail="Client not found.")
+    return db.list_sessions(limit=100, client_id=client_id)
 
 
 @app.get("/api/templates")
@@ -372,7 +608,10 @@ def create_session(payload: CreateSessionIn) -> dict[str, Any]:
     template = get_template(payload.template_id) if payload.template_id else None
     if payload.template_id and not template:
         raise HTTPException(status_code=400, detail="Template not found.")
-    session = db.create_session(text, locale, payload.agent_id)
+    client_profile = db.get_client(payload.client_id) if payload.client_id else None
+    if payload.client_id and not client_profile:
+        raise HTTPException(status_code=400, detail="Client not found.")
+    session = db.create_session(text, locale, payload.agent_id, client_id=payload.client_id)
     try:
         result = run_workflow(
             load_settings(),
@@ -383,6 +622,7 @@ def create_session(payload: CreateSessionIn) -> dict[str, Any]:
             template=template,
             workspace_root=workspace_root,
             context_files=context_files,
+            client_profile=client_profile,
         )
     except Exception as exc:
         db.set_status(session["id"], "error")
@@ -398,16 +638,37 @@ def get_session(session_id: str) -> dict[str, Any]:
     return session
 
 
+@app.delete("/api/sessions/{session_id}")
+def delete_session(session_id: str) -> dict[str, bool]:
+    if not db.delete_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return {"deleted": True}
+
+
 class RenameSessionIn(BaseModel):
-    title: str
+    title: str | None = None
+    tags: list[str] | None = None
+    pinned: bool | None = None
+    client_id: str | None = None
 
 
 @app.patch("/api/sessions/{session_id}")
 def rename_session(session_id: str, payload: RenameSessionIn) -> dict[str, Any]:
     if not db.get_session(session_id):
         raise HTTPException(status_code=404, detail="Session not found.")
+    fields_set = payload.model_fields_set
+    update_client_id = "client_id" in fields_set
+    if update_client_id and payload.client_id and not db.get_client(payload.client_id):
+        raise HTTPException(status_code=400, detail="Client not found.")
     try:
-        session = db.rename_session(session_id, payload.title)
+        session = db.update_session_meta(
+            session_id,
+            title=payload.title if "title" in fields_set else None,
+            tags=payload.tags if "tags" in fields_set else None,
+            pinned=payload.pinned if "pinned" in fields_set else None,
+            client_id=payload.client_id,
+            update_client_id=update_client_id,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not session:
@@ -527,6 +788,8 @@ def export_all_sessions() -> dict[str, Any]:
         "sessions": items,
         "templates": db.list_workflow_templates(),
         "memories": db.list_memories(),
+        "clients": db.list_clients(),
+        "snippets": db.list_snippets(),
     }
 
 
@@ -535,14 +798,85 @@ def import_bundle(payload: BundleBackupIn) -> dict[str, Any]:
     items = payload.payload.get("sessions")
     templates = payload.payload.get("templates", [])
     memories = payload.payload.get("memories", [])
+    clients = payload.payload.get("clients", [])
+    snippets = payload.payload.get("snippets", [])
     if not isinstance(items, list):
         raise HTTPException(status_code=400, detail="Backup has no sessions.")
-    if not isinstance(templates, list) or not isinstance(memories, list):
+    if (
+        not isinstance(templates, list)
+        or not isinstance(memories, list)
+        or not isinstance(clients, list)
+        or not isinstance(snippets, list)
+    ):
         raise HTTPException(
-            status_code=400, detail="Backup templates and memories must be lists."
+            status_code=400,
+            detail="Backup templates, memories, clients, and snippets must be lists.",
         )
-    if not items and not templates and not memories:
+    if not items and not templates and not memories and not clients and not snippets:
         raise HTTPException(status_code=400, detail="Backup has no sessions.")
+
+    clients_restored = 0
+    for client_item in clients:
+        if not isinstance(client_item, dict) or not str(client_item.get("name") or "").strip():
+            raise HTTPException(status_code=400, detail="Invalid backup client.")
+        cid = str(client_item.get("id") or "").strip() or None
+        existing_client = db.get_client(cid) if cid else None
+        if existing_client and not payload.replace:
+            continue
+        if existing_client and cid:
+            db.update_client(
+                cid,
+                name=str(client_item.get("name") or ""),
+                company=str(client_item.get("company") or ""),
+                email=str(client_item.get("email") or ""),
+                phone=str(client_item.get("phone") or ""),
+                locale=_locale(str(client_item.get("locale") or "es")),
+                currency=str(client_item.get("currency") or "MXN"),
+                notes=str(client_item.get("notes") or ""),
+            )
+        else:
+            db.create_client(
+                client_id=cid,
+                name=str(client_item.get("name") or ""),
+                company=str(client_item.get("company") or ""),
+                email=str(client_item.get("email") or ""),
+                phone=str(client_item.get("phone") or ""),
+                locale=_locale(str(client_item.get("locale") or "es")),
+                currency=str(client_item.get("currency") or "MXN"),
+                notes=str(client_item.get("notes") or ""),
+            )
+        clients_restored += 1
+
+    snippets_restored = 0
+    for snippet_item in snippets:
+        if (
+            not isinstance(snippet_item, dict)
+            or not str(snippet_item.get("title") or "").strip()
+            or not str(snippet_item.get("body") or "").strip()
+        ):
+            raise HTTPException(status_code=400, detail="Invalid backup snippet.")
+        sid = str(snippet_item.get("id") or "").strip() or None
+        existing_snippet = db.get_snippet(sid) if sid else None
+        if existing_snippet and not payload.replace:
+            continue
+        if existing_snippet and sid:
+            db.update_snippet(
+                sid,
+                title=str(snippet_item.get("title") or ""),
+                category=str(snippet_item.get("category") or "general"),
+                locale=_locale(str(snippet_item.get("locale") or "es")),
+                body=str(snippet_item.get("body") or ""),
+            )
+        else:
+            db.create_snippet(
+                snippet_id=sid,
+                title=str(snippet_item.get("title") or ""),
+                category=str(snippet_item.get("category") or "general"),
+                locale=_locale(str(snippet_item.get("locale") or "es")),
+                body=str(snippet_item.get("body") or ""),
+            )
+        snippets_restored += 1
+
     imported_ids = []
     replaced = 0
     for item in items:
@@ -613,6 +947,8 @@ def import_bundle(payload: BundleBackupIn) -> dict[str, Any]:
         "templates_imported": templates_imported,
         "templates_skipped": templates_skipped,
         "memories_imported": memories_imported,
+        "clients_restored": clients_restored,
+        "snippets_restored": snippets_restored,
     }
 
 
@@ -642,6 +978,169 @@ def apply_quote_option(session_id: str, payload: ApplyQuoteIn) -> dict[str, Any]
     if not updated:
         raise HTTPException(status_code=400, detail="Invalid quote option index.")
     return updated
+
+
+class ChecklistIn(BaseModel):
+    items: list[dict[str, Any]]
+
+
+class PaymentScheduleIn(BaseModel):
+    preset: str = "50-25-25"
+    splits: list[int] | None = None
+
+
+@app.put("/api/sessions/{session_id}/checklist")
+def put_session_checklist(session_id: str, payload: ChecklistIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    db.save_checklist(session_id, payload.items)
+    return db.get_session(session_id)  # type: ignore[return-value]
+
+
+@app.post("/api/sessions/{session_id}/payment-schedule")
+def create_payment_schedule(
+    session_id: str, payload: PaymentScheduleIn
+) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    try:
+        schedule = build_payment_schedule(
+            session, preset=payload.preset, custom_splits=payload.splits
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.save_payment_schedule(session_id, schedule)
+    return db.get_session(session_id)  # type: ignore[return-value]
+
+
+class ChangeOrderIn(BaseModel):
+    request_text: str
+    price_delta: str = ""
+    timeline_delta: str = ""
+    locale: str | None = None
+
+
+class ChangeOrderUpdateIn(BaseModel):
+    status: str | None = None
+    price_delta: str | None = None
+    timeline_delta: str | None = None
+    message_body: str | None = None
+
+
+@app.post("/api/sessions/{session_id}/change-orders", status_code=201)
+def create_change_order(session_id: str, payload: ChangeOrderIn) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    try:
+        order = build_change_order(
+            load_settings(),
+            session,
+            request_text=payload.request_text,
+            price_delta=payload.price_delta,
+            timeline_delta=payload.timeline_delta,
+            locale=payload.locale,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    orders = list(session.get("change_orders") or [])
+    orders.append(order)
+    db.save_change_orders(session_id, orders)
+    return db.get_session(session_id)  # type: ignore[return-value]
+
+
+@app.patch("/api/sessions/{session_id}/change-orders/{order_id}")
+def update_change_order(
+    session_id: str, order_id: str, payload: ChangeOrderUpdateIn
+) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    orders = [dict(item) for item in (session.get("change_orders") or [])]
+    target = next((item for item in orders if item.get("id") == order_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Change order not found.")
+    if payload.status is not None:
+        if payload.status not in {"draft", "approved", "rejected"}:
+            raise HTTPException(status_code=400, detail="Invalid change order status.")
+        target["status"] = payload.status
+    if payload.price_delta is not None:
+        target["price_delta"] = payload.price_delta.strip()
+    if payload.timeline_delta is not None:
+        target["timeline_delta"] = payload.timeline_delta.strip()
+    if payload.message_body is not None:
+        target["message_body"] = payload.message_body
+    db.save_change_orders(session_id, orders)
+    return db.get_session(session_id)  # type: ignore[return-value]
+
+
+@app.delete("/api/sessions/{session_id}/change-orders/{order_id}")
+def delete_change_order(session_id: str, order_id: str) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    orders = list(session.get("change_orders") or [])
+    remaining = [item for item in orders if item.get("id") != order_id]
+    if len(remaining) == len(orders):
+        raise HTTPException(status_code=404, detail="Change order not found.")
+    db.save_change_orders(session_id, remaining)
+    return db.get_session(session_id)  # type: ignore[return-value]
+
+
+class TimeEntryIn(BaseModel):
+    description: str
+    minutes: int
+    billable: bool = True
+    entry_date: str | None = None
+
+
+@app.get("/api/sessions/{session_id}/time-entries")
+def get_time_entries(session_id: str) -> dict[str, Any]:
+    summary = db.get_session_time_summary(session_id)
+    if not summary:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    return summary
+
+
+@app.post("/api/sessions/{session_id}/time-entries", status_code=201)
+def create_time_entry(session_id: str, payload: TimeEntryIn) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    try:
+        entry = db.add_time_entry(
+            session_id,
+            description=payload.description,
+            minutes=payload.minutes,
+            billable=payload.billable,
+            entry_date=payload.entry_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    summary = db.get_session_time_summary(session_id) or {}
+    return {"entry": entry, **summary}
+
+
+@app.delete("/api/sessions/{session_id}/time-entries/{entry_id}")
+def remove_time_entry(session_id: str, entry_id: str) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    if not db.delete_time_entry(session_id, entry_id):
+        raise HTTPException(status_code=404, detail="Time entry not found.")
+    return db.get_session_time_summary(session_id)  # type: ignore[return-value]
+
+
+@app.get("/api/sessions/{session_id}/export.html")
+def export_session_html(session_id: str) -> HTMLResponse:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    client_profile = (
+        db.get_client(session["client_id"]) if session.get("client_id") else None
+    )
+    return HTMLResponse(content=render_proposal_html(session, client_profile=client_profile))
 
 
 @app.get("/api/sessions/{session_id}/export.json")
@@ -730,6 +1229,23 @@ def export_session(session_id: str) -> dict[str, str]:
             lines.extend(["", "Siguientes pasos:", ""])
             lines.extend(f"- {step}" for step in steps)
         lines.append("")
+    if session.get("followup_sequence"):
+        seq = session["followup_sequence"]
+        seq_steps = seq.get("steps") or []
+        if seq_steps:
+            lines.extend(["## Secuencia de seguimiento", ""])
+            for step in seq_steps:
+                step_label = step.get("label") or f"Paso {step.get('step', '')}"
+                lines.extend(
+                    [
+                        f"### {step_label}",
+                        "",
+                        f"Asunto: {step.get('subject') or '—'}",
+                        "",
+                        str(step.get("body") or ""),
+                        "",
+                    ]
+                )
     lines.append(f"_Exported by GuiaAgent on {session.get('updated_at')}_")
     return {
         "filename": f"guiaagent-{session_id[:8]}.md",
@@ -759,6 +1275,44 @@ def create_followup(session_id: str, payload: FollowupIn) -> dict[str, Any]:
         memories=db.list_memories(),
     )
     db.save_followup(session_id, followup)
+    return db.get_session(session_id)
+
+
+@app.post("/api/sessions/{session_id}/followup-sequence")
+def create_followup_sequence(
+    session_id: str, payload: FollowupSequenceIn
+) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    extraction = session.get("extraction")
+    draft = session.get("draft")
+    if not extraction or not draft:
+        raise HTTPException(status_code=409, detail="Session has no extraction/draft yet.")
+    template = get_template(payload.template_id) if payload.template_id else None
+    if payload.template_id and not template:
+        raise HTTPException(status_code=400, detail="Template not found.")
+    sequence = build_followup_sequence(
+        load_settings(),
+        extraction,
+        draft,
+        session.get("locale", "es"),
+        note=payload.note,
+        steps=payload.steps,
+        template=template,
+        memories=db.list_memories(),
+    )
+    db.save_followup_sequence(session_id, sequence)
+    return db.get_session(session_id)
+
+
+@app.put("/api/sessions/{session_id}/followup-sequence")
+def save_followup_sequence_route(
+    session_id: str, payload: FollowupSequenceSaveIn
+) -> dict[str, Any]:
+    if not db.get_session(session_id):
+        raise HTTPException(status_code=404, detail="Session not found.")
+    db.save_followup_sequence(session_id, payload.sequence)
     return db.get_session(session_id)
 
 
@@ -793,6 +1347,17 @@ def create_quote_options(session_id: str, payload: QuoteOptionsIn) -> dict[str, 
     )
     db.save_quote_options(session_id, options)
     return db.get_session(session_id)
+
+
+@app.get("/api/sessions/{session_id}/quote-comparison")
+def get_quote_comparison(session_id: str) -> dict[str, Any]:
+    session = db.get_session(session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found.")
+    options = session.get("quote_options")
+    if not options or not options.get("options"):
+        raise HTTPException(status_code=409, detail="No quote options generated yet.")
+    return build_quote_comparison(options, session.get("locale", "es"))
 
 
 @app.get("/api/agents")
@@ -953,20 +1518,48 @@ def agent_run_detail(run_id: str) -> dict[str, Any]:
     return run
 
 
+def _write_decisions_summary(writes: list[dict[str, Any]]) -> dict[str, int]:
+    approved = sum(1 for item in writes if item.get("status") == "approved")
+    rejected = sum(1 for item in writes if item.get("status") == "rejected")
+    return {"total": len(writes), "approved": approved, "rejected": rejected}
+
+
 @app.get("/api/write-decisions")
-def write_decisions(limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
+def write_decisions(
+    limit: int = Query(100, ge=1, le=500),
+    decision: str | None = Query(None),
+    tool: str | None = Query(None),
+    search: str | None = Query(None),
+) -> dict[str, Any]:
     _ensure_agents("Agent runs")
-    return {"writes": db.list_write_decisions(limit)}
+    writes = db.list_write_decisions(
+        limit,
+        decision=decision if decision in ("approved", "rejected") else None,
+        tool=tool,
+        search=search,
+    )
+    return {"writes": writes, "summary": _write_decisions_summary(writes)}
 
 
 @app.get("/api/write-decisions/export")
-def export_write_decisions(limit: int = Query(500, ge=1, le=500)) -> dict[str, Any]:
+def export_write_decisions(
+    limit: int = Query(500, ge=1, le=500),
+    decision: str | None = Query(None),
+    tool: str | None = Query(None),
+    search: str | None = Query(None),
+) -> dict[str, Any]:
     _ensure_agents("Agent runs")
-    writes = db.list_write_decisions(limit)
+    writes = db.list_write_decisions(
+        limit,
+        decision=decision if decision in ("approved", "rejected") else None,
+        tool=tool,
+        search=search,
+    )
     return {
         "schema": "guiaagent.write-decisions/1",
         "generated_at": db._now(),
         "count": len(writes),
+        "summary": _write_decisions_summary(writes),
         "writes": writes,
     }
 
@@ -987,6 +1580,31 @@ def _finalize_pending_run(run_id: str) -> dict[str, Any]:
         )
         run = db.get_agent_run(run_id)
     return run
+
+
+@app.post("/api/agent-runs/{run_id}/writes/approve-all")
+def approve_all_pending_writes(run_id: str) -> dict[str, Any]:
+    _ensure_agents("Agent runs")
+    if not db.get_agent_run(run_id):
+        raise HTTPException(status_code=404, detail="Agent run not found.")
+    resolved = db.resolve_all_pending_writes(run_id, "approve")
+    if not resolved:
+        raise HTTPException(status_code=400, detail="No pending writes to approve.")
+    return _finalize_pending_run(run_id)
+
+
+@app.post("/api/agent-runs/{run_id}/writes/reject-all")
+def reject_all_pending_writes(
+    run_id: str, payload: RejectWriteIn | None = None
+) -> dict[str, Any]:
+    _ensure_agents("Agent runs")
+    if not db.get_agent_run(run_id):
+        raise HTTPException(status_code=404, detail="Agent run not found.")
+    reason = payload.reason if payload else None
+    resolved = db.resolve_all_pending_writes(run_id, "reject", reason=reason)
+    if not resolved:
+        raise HTTPException(status_code=400, detail="No pending writes to reject.")
+    return _finalize_pending_run(run_id)
 
 
 @app.post("/api/agent-runs/{run_id}/writes/{write_id}/approve")

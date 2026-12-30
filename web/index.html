@@ -34,6 +34,7 @@
       <div class="top-actions">
         <span id="modeBadge" class="badge" aria-live="polite">Demo</span>
         <a class="ghost nav-link" href="/agents.html">Agents</a>
+        <button id="paletteBtn" class="ghost" type="button" title="Ctrl+K / Cmd+K">⌘K</button>
         <button id="langBtn" class="ghost" type="button">EN</button>
         <button id="settingsBtn" class="ghost" type="button" data-i18n="settings">Settings</button>
       </div>
@@ -51,6 +52,10 @@
           <select id="templateSelect">
             <option value="">General</option>
           </select>
+          <label id="clientLabel" for="clientSelect" data-i18n="client">Cliente</label>
+          <select id="clientSelect">
+            <option value="">—</option>
+          </select>
           <label id="contextLabel" for="contextFiles" data-i18n="contextFiles">Archivos de contexto</label>
           <textarea
             id="contextFiles"
@@ -58,6 +63,12 @@
             placeholder="brief.txt, notas/precios.md"
             data-i18n-placeholder="contextFilesPlaceholder"
           ></textarea>
+          <div class="row context-actions">
+            <button id="browseContextBtn" class="ghost" type="button" data-i18n="browseContext">
+              Explorar archivos
+            </button>
+          </div>
+          <div id="contextBrowser" class="context-browser hidden"></div>
           <p class="muted small" data-i18n="contextHelp">
             Solo lectura. Se adjuntan al borrador; si un archivo no existe, se avisa.
           </p>
@@ -76,6 +87,16 @@
 
         <section class="panel history-panel">
           <h2 data-i18n="history">Historial</h2>
+          <div class="history-filters">
+            <input id="historySearch" type="search" placeholder="Buscar sesiones…" data-i18n-placeholder="historySearchPlaceholder" />
+            <input id="historyTagFilter" type="search" placeholder="Tag…" aria-label="Tag filter" />
+            <select id="historyStatusFilter" aria-label="Status">
+              <option value="">Todos</option>
+              <option value="ready">Listos</option>
+              <option value="approved">Aprobados</option>
+              <option value="changes_requested">Cambios</option>
+            </select>
+          </div>
                     <div class="row history-import">
                       <button id="importBackupBtn" class="ghost" type="button" data-i18n="importBackup">
                                     Importar JSON
@@ -89,6 +110,9 @@
                                                                 <div class="row history-import">
                                                                   <button id="exportAllBtn" class="ghost" type="button" data-i18n="exportAll">
                                                                     Exportar todo
+                                                                  </button>
+                                                                  <button id="exportCsvBtn" class="ghost" type="button">
+                                                                    Exportar CSV
                                                                   </button>
                                                                 </div>
                                                                 <p id="importMessage" class="muted" aria-live="polite"></p>
@@ -178,9 +202,81 @@
             <div id="templateList" class="template-list"></div>
           </details>
         </section>
+
+        <section class="panel client-panel">
+          <h2 data-i18n="clients">Clientes</h2>
+          <details id="clientManager">
+            <summary data-i18n="clientManager">Gestionar clientes locales</summary>
+            <form id="clientForm" class="template-form">
+              <div class="field">
+                <label for="clientName" data-i18n="clientName">Nombre</label>
+                <input id="clientName" required placeholder="Ana Torres" />
+              </div>
+              <div class="field">
+                <label for="clientCompany" data-i18n="clientCompany">Empresa</label>
+                <input id="clientCompany" placeholder="Estudio Norte" />
+              </div>
+              <div class="field">
+                <label for="clientCurrency" data-i18n="clientCurrency">Moneda</label>
+                <select id="clientCurrency">
+                  <option value="MXN">MXN</option>
+                  <option value="USD">USD</option>
+                  <option value="COP">COP</option>
+                  <option value="BRL">BRL</option>
+                  <option value="ARS">ARS</option>
+                  <option value="CLP">CLP</option>
+                  <option value="PEN">PEN</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="clientNotes" data-i18n="clientNotes">Notas</label>
+                <textarea id="clientNotes" rows="2" placeholder="Preferencias de entrega o facturación"></textarea>
+              </div>
+              <div class="row">
+                <button id="clientSubmit" class="primary" type="submit" data-i18n="clientSave">
+                  Guardar cliente
+                </button>
+              </div>
+            </form>
+            <p id="clientMessage" class="muted" aria-live="polite"></p>
+            <div id="clientList" class="template-list"></div>
+          </details>
+        </section>
+
+        <section class="panel snippet-panel">
+          <h2>Snippets</h2>
+          <details id="snippetManager">
+            <summary>Cláusulas y textos reutilizables</summary>
+            <form id="snippetForm" class="template-form">
+              <div class="field">
+                <label for="snippetTitle">Título</label>
+                <input id="snippetTitle" required placeholder="Política de revisiones" />
+              </div>
+              <div class="field">
+                <label for="snippetCategory">Categoría</label>
+                <select id="snippetCategory">
+                  <option value="terms">terms</option>
+                  <option value="billing">billing</option>
+                  <option value="intro">intro</option>
+                  <option value="general">general</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="snippetBody">Texto</label>
+                <textarea id="snippetBody" rows="3" required placeholder="Incluye 2 rondas de cambios menores..."></textarea>
+              </div>
+              <div class="row">
+                <button class="primary" type="submit">Guardar snippet</button>
+              </div>
+            </form>
+            <p id="snippetMessage" class="muted" aria-live="polite"></p>
+            <div id="snippetList" class="template-list"></div>
+          </details>
+        </section>
       </aside>
 
       <section class="main">
+        <div id="analyticsBar" class="analytics-bar" aria-live="polite"></div>
         <div id="empty" class="empty">
           <div class="empty-mark" aria-hidden="true">→</div>
           <h2 data-i18n="emptyTitle">Empieza con una petición real</h2>
@@ -237,11 +333,22 @@
                                   <button id="approveBtn" class="primary" type="button" data-i18n="approve">Aprobar</button>
                                                     <button id="changesBtn" class="ghost" type="button" data-i18n="requestChanges">Pedir cambios</button>
                                                                       <button id="exportBtn" class="ghost" type="button" data-i18n="export">Exportar</button>
+                  <button id="exportHtmlBtn" class="ghost" type="button" data-i18n="exportHtml">Vista imprimible</button>
                   <button id="exportJsonBtn" class="ghost" type="button" data-i18n="exportJson">Exportar JSON</button>
                   <button id="duplicateBtn" class="ghost" type="button" disabled data-i18n="duplicateSession">Duplicar sesión</button>
                   <button id="renameBtn" class="ghost" type="button" disabled data-i18n="renameSession">Renombrar sesión</button>
+                  <button id="pinSessionBtn" class="ghost" type="button" disabled>Fijar</button>
+                  <button id="deleteSessionBtn" class="ghost" type="button" disabled data-i18n="deleteSession">Eliminar sesión</button>
                                                                       <button id="revisionsBtn" class="ghost" type="button" data-i18n="revisions">Revisiones</button>
                                                                     </div>
+                                                  <div class="row session-meta-row">
+                                                    <input id="sessionTagsInput" placeholder="Tags (ej. web, urgente)" aria-label="Session tags" />
+                                                    <button id="saveTagsBtn" class="ghost" type="button">Guardar tags</button>
+                                                    <select id="snippetInsertSelect" aria-label="Insert snippet">
+                                                      <option value="">Insertar snippet…</option>
+                                                    </select>
+                                                    <button id="insertSnippetBtn" class="ghost" type="button">Insertar</button>
+                                                  </div>
                                                   <label for="approveNote" data-i18n="approveNote">
                                                     Nota de aprobación (opcional)
                                                   </label>
@@ -301,6 +408,9 @@
                                     <button id="createFollowup" class="primary" type="button" data-i18n="createFollowup">
                                       Crear seguimiento
                                     </button>
+                                    <button id="createFollowupSequence" class="ghost" type="button" data-i18n="createFollowupSequence">
+                                      Crear secuencia (3 pasos)
+                                    </button>
                                   </div>
                                   <p id="followupSubject" class="followup-subject"></p>
                                   <label for="followupDraft" data-i18n="followupDraft">Borrador de seguimiento</label>
@@ -314,6 +424,7 @@
                                     </button>
                                   </div>
                                   <p id="followupMessage" class="muted" aria-live="polite"></p>
+                                  <div id="followupSequenceList" class="followup-sequence-list"></div>
                                                                   </div>
                                                                   <div id="quoteOptionsPanel" class="quote-options hidden">
                                                                     <label for="quoteOptionsNote" data-i18n="quoteOptionsNote">
@@ -336,6 +447,50 @@
                                                                     </div>
                                                                     <div id="quoteOptionsList" class="quote-options-list"></div>
                                                                     <p id="quoteOptionsMessage" class="muted" aria-live="polite"></p>
+                                                                  </div>
+                                                                  <div id="checklistPanel" class="checklist-panel">
+                                                                    <h3 data-i18n="checklistTitle">Lista de verificación</h3>
+                                                                    <ul id="checklistList" class="checklist-list"></ul>
+                                                                    <form id="addChecklistForm" class="row">
+                                                                      <input id="addChecklistInput" placeholder="Añadir pendiente…" />
+                                                                      <button class="ghost" type="submit">+</button>
+                                                                    </form>
+                                                                  </div>
+                                                                  <div id="paymentSchedulePanel" class="payment-panel">
+                                                                    <h3 data-i18n="paymentScheduleTitle">Calendario de pagos</h3>
+                                                                    <div class="row">
+                                                                      <select id="paymentPresetSelect" aria-label="Payment preset">
+                                                                        <option value="50-25-25">50% / 25% / 25%</option>
+                                                                        <option value="50-50">50% / 50%</option>
+                                                                        <option value="40-40-20">40% / 40% / 20%</option>
+                                                                      </select>
+                                                                      <button id="createPaymentSchedule" class="ghost" type="button" data-i18n="createPaymentSchedule">
+                                                                        Generar pagos
+                                                                      </button>
+                                                                    </div>
+                                                                    <div id="paymentScheduleList" class="payment-schedule-list"></div>
+                                                                  </div>
+                                                                  <div id="changeOrderPanel" class="payment-panel">
+                                                                    <h3>Cambios de alcance / Anexos</h3>
+                                                                    <form id="changeOrderForm" class="template-form">
+                                                                      <textarea id="changeOrderRequest" rows="2" placeholder="Ej.: Agregar checkout con Stripe…" required></textarea>
+                                                                      <div class="row">
+                                                                        <input id="changeOrderPrice" placeholder="Impacto precio (ej. +$5,000 MXN)" />
+                                                                        <input id="changeOrderTimeline" placeholder="Impacto plazo (ej. +3 días)" />
+                                                                        <button class="ghost" type="submit">Generar anexo</button>
+                                                                      </div>
+                                                                    </form>
+                                                                    <div id="changeOrderList" class="followup-sequence-list"></div>
+                                                                  </div>
+                                                                  <div id="timeLogPanel" class="payment-panel">
+                                                                    <h3>Registro de tiempo y tarifa efectiva</h3>
+                                                                    <p id="timeLogSummary" class="muted small">0 h</p>
+                                                                    <form id="timeLogForm" class="row">
+                                                                      <input id="timeLogDesc" placeholder="Ej.: Diseño de pantallas" required />
+                                                                      <input id="timeLogMinutes" type="number" min="1" max="1440" value="30" aria-label="Minutes" />
+                                                                      <button class="ghost" type="submit">Registrar</button>
+                                                                    </form>
+                                                                    <ul id="timeLogList" class="checklist-list"></ul>
                                                                   </div>
                                                                 </div>
                                               </article>
@@ -371,6 +526,7 @@
         <label for="localeSelect" data-i18n="outputLanguage">Idioma de salida</label>
         <select id="localeSelect">
           <option value="es">Español</option>
+          <option value="pt">Português</option>
           <option value="en">English</option>
         </select>
 
@@ -395,7 +551,18 @@
       </div>
     </div>
 
+    <div id="commandPalette" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="paletteTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="paletteTitle">Comandos (⌘K)</h2>
+          <button id="closePalette" class="ghost" type="button" data-i18n="close">Cerrar</button>
+        </div>
+        <input id="commandPaletteInput" type="search" placeholder="Ir a sesión, exportar, cambiar idioma…" autocomplete="off" />
+        <ul id="commandPaletteList" class="palette-list"></ul>
+      </div>
+    </div>
+
     <script src="/modal.js?v=2"></script>
-    <script src="/app.js?v=32"></script>
+    <script src="/app.js?v=33"></script>
   </body>
 </html>

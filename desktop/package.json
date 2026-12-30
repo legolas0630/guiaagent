@@ -1,0 +1,15 @@
+{
+  "name": "guiaagent-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lightweight Electron desktop shell for the GuiaAgent local web harness.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:lite": "electron . --lite",
+    "test": "node --test test/server.test.js"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

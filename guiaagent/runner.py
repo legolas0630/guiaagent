@@ -174,10 +174,12 @@ def run_agent(
                         approved=True,
                     )
                 else:
-                    result = {
-                        "ok": False,
-                        "error": "Approval required for side-effecting tools.",
-                    }
+                    result = execute_tool(
+                        name,
+                        arguments,
+                        workspace_root=workspace_root,
+                        approved=False,
+                    )
 
                 tool_message = {
                     "role": "tool",

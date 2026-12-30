@@ -41,22 +41,30 @@ and quality tooling.
 
 ## Next (v0.2)
 
-1. **Live-provider check.** Manual and scripted run against a real
-   OpenAI-compatible endpoint, including failure and timeout paths, so the
-   provider claim is backed by an external execution. The adapter itself is
-   already covered offline by `tests/test_real_provider.py`; this is the live
-   follow-up.
-2. **Better approval UX.** Diff preview for writes, per-file or per-tool
-   granularity, and an audit view that explains what was approved.
-3. **More workflows.** Scoping, quote comparison, follow-up sequences, and
-   project notes built on the same extract/draft/review loop.
+1. **Live-provider check.** Scripted CLI (`guiaagent check-provider`) now runs
+   extraction, drafting, tool-calling roundtrip, invalid-key error mapping, and
+   optional timeout probes against any OpenAI-compatible endpoint (covered
+   offline by `tests/test_provider_check.py`). A manual run against a real
+   external endpoint with a live key remains the final operator check.
+2. **Better approval UX.** Done: per-file diff preview with color-coded unified
+   diffs, single and batch approve/reject (`approve-all` / `reject-all`) with
+   rejection reasons, and a filterable write-decisions audit view with summary
+   counts and filtered JSON export.
+3. **More workflows.** Done: built-in **Scoping** (`scoping`) and **Project
+   notes** (`project-notes`) templates with structured drafts, 3-step
+   **Follow-up sequences** (`POST /api/sessions/{id}/followup-sequence`) with
+   duplicate/backup/Markdown export support, and **Quote comparison**
+   (`GET /api/sessions/{id}/quote-comparison` plus side-by-side table in UI).
 
 ## Later (v0.3+)
 
-- Tauri/Electron desktop shell around the packaged wheel, with window and
-  update ownership. The web API stays the contract.
-- Spanish-first tuning, then Portuguese/English expansion.
-- Local model support and offline mode for the core workflow.
+- Electron desktop shell (`desktop/`) around the packaged server/wheel is
+  implemented with loopback lifecycle management and Node integration tests;
+  signed/notarized installers and auto-updates remain future work.
+- Spanish-first LatAm tuning (MXN/COP/ARS/CLP/PEN/BRL + LatAm deadlines) and
+  Portuguese (`pt`) + English (`en`) full-stack support shipped.
+- Local model support and offline mode for the core workflow (loopback keyless
+  OpenAI-compatible models already shipped).
 - Optional team hosting with authentication, if the local-first model stops
   fitting the users it was built for.
 
@@ -79,12 +87,26 @@ and quality tooling.
 | 5 | UI accessibility/responsive pass on workflow and agents pages, including focus return and live regions | Done | `web/modal.js`, `web/app.js`, `web/index.html`, `web/lite.html`, `web/agents.js`, `web/styles.css`, `tests/test_web_ui.py` |
 | 6 | Docs/roadmap/status and a concise CHANGELOG | Done | `CHANGELOG.md`, `docs/status.md`, `docs/roadmap.md` |
 | 7 | Extraction/draft eval fixtures runnable in demo mode, with demo fixes they exposed | Done | `guiaagent/evals.py`, `guiaagent/workflow.py`, `guiaagent/cli.py`, `tests/test_evals.py` |
-| 8 | Capability profiles (Lite/Core, Agents, Full), `/api/bootstrap`, Linux launchers, and a PyInstaller onedir skeleton | Done, with Windows smoke test | `guiaagent/features.py`, `guiaagent/api.py`, `guiaagent/cli.py`, `packaging/guiaagent.spec`, `start.sh`, `start-lite.sh`, `tests/test_profiles.py` |
+| 8 | Capability profiles (Lite/Core, Agents, Full), `/api/bootstrap`, Linux launchers, and a PyInstaller onedir skeleton | Done, with Windows & Linux CI smoke tests | `guiaagent/features.py`, `guiaagent/api.py`, `guiaagent/cli.py`, `packaging/guiaagent.spec`, `start.sh`, `start-lite.sh`, `tests/test_profiles.py` |
+| 9 | Scripted live-provider check CLI, clean-machine CI + Windows smoke/installer spec, batch approval UX + audit filters, scoping/project-notes/follow-up-sequence/quote-comparison workflows | Done | `guiaagent/provider_check.py`, `scripts/smoke-windows.ps1`, `scripts/smoke-clean-linux.sh`, `packaging/guiaagent.iss`, `.github/workflows/build.yml`, `guiaagent/workflow.py`, `guiaagent/templates.py`, `guiaagent/api.py`, `guiaagent/db.py`, `web/agents.js`, `web/app.js` |
+| 10 | Spanish-first LatAm currency/deadline tuning (COP/ARS/CLP/PEN/BRL) and full-stack Portuguese (`pt`) support across workflows, templates, CLI, and UI | Done | `guiaagent/workflow.py`, `guiaagent/templates.py`, `guiaagent/api.py`, `guiaagent/cli.py`, `web/app.js`, `web/index.html`, `web/lite.html`, `tests/test_i18n_latam.py` |
+| 11 | Deterministic agent tool-loop evals (`guiaagent evals --suite all`) + multilingual eval fixtures (25 total) and read-only tool dispatch fix in `runner.py` | Done | `guiaagent/evals.py`, `guiaagent/runner.py`, `guiaagent/cli.py`, `tests/test_evals.py` |
+| 12 | Session search/status/locale filtering, session delete, editable follow-up sequences, and safe read-only workspace file browser | Done | `guiaagent/db.py`, `guiaagent/api.py`, `web/app.js`, `web/index.html`, `web/lite.html`, `tests/test_power_features.py` |
+| 13 | Cross-platform Electron desktop shell wrapper with loopback lifecycle manager and live Node integration tests | Done | `desktop/package.json`, `desktop/main.js`, `desktop/preload.js`, `desktop/server.js`, `desktop/test/server.test.js`, `tests/test_desktop_packaging.py` |
+| 14 | Local client profiles directory (`/api/clients`), session linking, personalized drafts, and workspace backup inclusion | Done | `guiaagent/db.py`, `guiaagent/workflow.py`, `guiaagent/api.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `tests/test_clients.py` |
+| 15 | Interactive session checklists, payment milestone schedules (`50-50`/`50-25-25`/`40-40-20`/custom), and print-ready HTML proposal export | Done | `guiaagent/db.py`, `guiaagent/workflow.py`, `guiaagent/api.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `web/styles.css`, `tests/test_proposal_tools.py` |
+| 16 | Local pipeline analytics API (`GET /api/analytics`) and live workspace metrics bar | Done | `guiaagent/db.py`, `guiaagent/api.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `web/styles.css`, `tests/test_analytics.py` |
+| 17 | Keyboard command palette (`Ctrl+K`/`Cmd+K`) and scriptable CLI commands (`sessions list/export`, `clients list`, `analytics`) | Done | `guiaagent/cli.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `web/styles.css`, `tests/test_cli_commands.py`, `tests/test_web_ui.py` |
+| 18 | Session tags, pinning, post-creation client re-linking, and reusable text snippets library (`/api/snippets` + backup inclusion) | Done | `guiaagent/db.py`, `guiaagent/api.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `tests/test_tags_snippets.py` |
+| 19 | Multilingual scope change / addendum generator (`POST/PATCH/DELETE .../change-orders`) with approval lifecycle and printable HTML export inclusion | Done | `guiaagent/db.py`, `guiaagent/workflow.py`, `guiaagent/api.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `tests/test_change_orders.py` |
+| 20 | Per-session time log (`time_entries`), effective hourly rate calculation, and `time_tracked` analytics rollup | Done | `guiaagent/db.py`, `guiaagent/api.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `tests/test_time_tracking.py` |
+| 21 | Workspace health diagnostics (`GET /api/diagnostics`, `guiaagent doctor`) and formula-safe spreadsheet CSV exports (`export.csv`, `guiaagent export-csv`) | Done | `guiaagent/diagnostics.py`, `guiaagent/api.py`, `guiaagent/cli.py`, `web/index.html`, `web/lite.html`, `web/app.js`, `tests/test_diagnostics_csv.py` |
 
 ## How to check a milestone
 
 ```bash
-uv run pytest -q
+uv run --extra dev pytest -q
+uv run guiaagent evals --suite all
 uv run python -m compileall -q guiaagent tests
 git diff --check
 ```

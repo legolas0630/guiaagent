@@ -30,22 +30,46 @@ jobs:
 
       - name: Smoke test Windows
         if: runner.os == 'Windows'
-        run: dist-exe/guiaagent/guiaagent.exe --help
+        shell: pwsh
+        run: |
+          ./dist-exe/guiaagent/guiaagent.exe --help
+          ./scripts/smoke-windows.ps1 -Bin ./dist-exe/guiaagent/guiaagent.exe
+
+      - name: Package Windows zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path dist-exe/guiaagent -DestinationPath guiaagent-windows-x86_64.zip -Force
 
       - name: Smoke test Linux
         if: runner.os == 'Linux'
         run: |
-          chmod +x dist-exe/guiaagent/guiaagent scripts/smoke-linux.sh
+          chmod +x dist-exe/guiaagent/guiaagent scripts/smoke-linux.sh scripts/smoke-clean-linux.sh
           ./scripts/smoke-linux.sh ./dist-exe/guiaagent/guiaagent
 
       - name: Package Linux tarball
         if: runner.os == 'Linux'
         run: tar -czf guiaagent-linux-x86_64.tar.gz -C dist-exe guiaagent
 
+      - name: Clean-machine Linux container smoke test
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm \
+            -v "${PWD}/guiaagent-linux-x86_64.tar.gz:/tmp/guiaagent-linux-x86_64.tar.gz:ro" \
+            -v "${PWD}/scripts/smoke-clean-linux.sh:/tmp/smoke-clean-linux.sh:ro" \
+            ubuntu:24.04 \
+            bash /tmp/smoke-clean-linux.sh /tmp/guiaagent-linux-x86_64.tar.gz
+
       - uses: actions/upload-artifact@v4
         with:
           name: guiaagent-${{ matrix.os }}
           path: dist-exe/guiaagent
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: guiaagent-windows-x86_64-zip
+          path: guiaagent-windows-x86_64.zip
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

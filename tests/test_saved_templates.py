@@ -56,11 +56,13 @@ def test_saved_template_is_listed_separately_from_builtins(client):
     assert body["source"] == "saved"
     assert body["prompt"]["es"].startswith("Añade un enfoque")
 
+    from guiaagent.templates import TEMPLATES
+
     templates = client.get("/api/templates").json()
     by_id = {template["id"]: template for template in templates}
     assert by_id["landing-page"]["source"] == "builtin"
     assert by_id["cotizacion-premium"]["source"] == "saved"
-    assert len(templates) == 7
+    assert len(templates) == len(TEMPLATES) + 1
 
 
 def test_saved_template_drives_demo_run_and_stays_deterministic(client):

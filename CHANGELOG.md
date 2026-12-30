@@ -7,8 +7,87 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Fixed
+
+- Fixed agent tool dispatch in `guiaagent/runner.py` so read-only tools
+  (`guia_read_file`, `guia_list_files`) execute safely when `allow_writes=False`
+  instead of returning `"Approval required for side-effecting tools."`, while
+  writes remain blocked unless `allow_writes=True`.
+
 ### Added
 
+- Session organization & reusable snippets: session pinning (`pinned`, sorted first),
+  normalized tags (`tags`), post-creation client re-linking via `PATCH /api/sessions/{id}`,
+  `tag`/`pinned` filters on `GET /api/sessions`, and a full `/api/snippets` CRUD library
+  (with bundle backup/restore and one-click insert into drafts).
+- Scope change / addendum generator (`POST/PATCH/DELETE /api/sessions/{id}/change-orders`):
+  generates polite, firm ES/PT/EN scope-change messages without inventing missing prices or
+  timelines, tracks draft/approved/rejected status, and includes addenda in printable HTML
+  exports.
+- Local work/time log & profitability tracker (`GET/POST/DELETE /api/sessions/{id}/time-entries`):
+  records billable and non-billable time per session, computes effective hourly rate against
+  the session's quote/budget, and rolls up `time_tracked` into `GET /api/analytics`.
+- Workspace diagnostics (`GET /api/diagnostics`, `guiaagent doctor [--json]`) checking
+  SQLite integrity, schema tables, data directory writability, and bundled web assets, plus
+  formula-safe spreadsheet CSV exports (`GET /api/sessions/export.csv`,
+  `GET /api/clients/export.csv`, `guiaagent export-csv`, and `#exportCsvBtn` in the UI).
+- Local client profiles directory (`/api/clients` CRUD + search, `GET /api/clients/{id}/sessions`)
+  with session linking (`client_id` on `POST /api/sessions` and `GET /api/sessions`),
+  personalized draft greetings, client notes & fallback currency injection, safe unlink on
+  delete, workspace backup export/restore, and sidebar/composer UI controls.
+- Proposal execution tools: auto-populated interactive session checklists
+  (`PUT /api/sessions/{id}/checklist`), payment milestone schedule builder
+  (`POST /api/sessions/{id}/payment-schedule` supporting `50-50`, `50-25-25`, `40-40-20`,
+  and custom splits across LatAm currencies), and an XSS-safe print-ready HTML/PDF proposal
+  view (`GET /api/sessions/{id}/export.html`).
+- Local pipeline analytics (`GET /api/analytics`) and live `#analyticsBar` metrics strip
+  summarizing session counts, approval rate, multi-currency pipeline totals, locale
+  breakdown, top templates, and write-audit counts.
+- Keyboard command palette (`Ctrl+K` / `Cmd+K`, `#commandPalette`) for quick session jump,
+  exports, language switching, and settings, plus scriptable CLI subcommands:
+  `guiaagent sessions list`, `guiaagent sessions export --format md|html|json --out`,
+  `guiaagent clients list`, and `guiaagent analytics`.
+- Spanish-first LatAm tuning & full-stack Portuguese (`pt`) support: extraction,
+  drafts, scoping, project notes, follow-ups, 3-step sequences, quote options,
+  built-in templates, CLI `--locale pt`, and 3-way ES/EN/PT web UI now handle
+  `MXN`, `COP`, `ARS`, `CLP`, `PEN`/`S/`, `BRL`/`R$`, and `USD` plus LatAm
+  relative deadlines (`fin de mes`, `quincena`, `próxima semana`, `fim do mês`).
+- Expanded multilingual & deterministic agent tool-loop evals (`guiaagent evals
+  --suite workflow|agents|all`): 20 workflow fixtures (ES/EN/PT + LatAm
+  currencies) plus 5 agent tool-loop fixtures covering `guia_read_file`,
+  `guia_list_files`, workspace traversal blocking, write denial when
+  `allow_writes=False`, and approval-gated write staging/execution.
+- Workflow power-user features: session search/status/locale filtering
+  (`GET /api/sessions?search=&status=&locale=`), session delete
+  (`DELETE /api/sessions/{id}`), editable & saveable follow-up sequences
+  (`PUT /api/sessions/{id}/followup-sequence`), and a safe read-only workspace
+  file browser (`GET /api/workspace/files`) wired into both full and Lite UIs.
+- Cross-platform Electron desktop shell wrapper (`desktop/`): loopback server
+  lifecycle manager (`desktop/server.js`), sandboxed `BrowserWindow`
+  (`desktop/main.js`, `desktop/preload.js`), and Node integration tests
+  (`desktop/test/server.test.js`) verified against the live local backend.
+- Scripted live-provider verification CLI (`guiaagent check-provider`): exercises
+  extraction, drafting, tool-calling roundtrip, invalid-key 401/403 mapping, and
+  optional timeout enforcement against any OpenAI-compatible endpoint via
+  `--base-url`, `--model`, `--api-key-env`, `--check-timeout`, and `--json`
+  without mutating saved settings or the OS keyring.
+- Clean-machine CI & Windows packaging: added functional Windows smoke script
+  (`scripts/smoke-windows.ps1`), Windows zip artifact in `.github/workflows/build.yml`,
+  clean-container `ubuntu:24.04` tarball verification (`scripts/smoke-clean-linux.sh`
+  requiring no host Python/uv/curl), and a per-user Windows Inno Setup installer
+  spec (`packaging/guiaagent.iss`).
+- Approval UX & audit polish: added batch write resolution endpoints
+  (`POST /api/agent-runs/{run_id}/writes/approve-all` and `/reject-all` with
+  optional rejection reason), color-coded unified diff rendering in pending
+  writes, and decision/search filtering plus summary counts on
+  `GET /api/write-decisions` and `/api/write-decisions/export` wired into the
+  Agents UI.
+- Additional v0.2 workflows: built-in **Scoping** (`scoping`) and **Project
+  notes** (`project-notes`) templates with structured drafts in ES/EN, 3-step
+  **Follow-up sequences** (`POST /api/sessions/{id}/followup-sequence`, persisted,
+  duplicated, backed up, and exported in Markdown), and **Quote comparison**
+  (`GET /api/sessions/{id}/quote-comparison` plus a side-by-side comparison table
+  in both full and Lite UIs).
 - Bounded, read-only workspace context for workflow runs. The new request
   fields `context_files` (up to 8 paths) and `workspace_root` make intake and
   drafting read files through the existing tool registry, capped at 20,000

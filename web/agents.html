@@ -70,6 +70,20 @@
           <button id="refreshAudit" class="ghost" type="button">Refresh</button>
           <button id="exportAuditBtn" class="ghost" type="button">Download audit JSON</button>
         </div>
+        <div class="write-audit-filters">
+          <label for="auditDecisionFilter">
+            Decision
+            <select id="auditDecisionFilter">
+              <option value="">All</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+          <label for="auditSearchInput">
+            Search
+            <input id="auditSearchInput" type="search" placeholder="Filter by path, reason, or run…" />
+          </label>
+        </div>
         <p id="writeAuditMessage" class="muted" aria-live="polite"></p>
         <div id="writeAudit" class="write-audit-list"></div>
       </section>

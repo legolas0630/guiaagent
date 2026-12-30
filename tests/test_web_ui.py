@@ -323,3 +323,172 @@ def test_approval_audit_is_wired():
     assert "requestChangesDraft" in js
     assert "/changes" in js
     assert "changes_requested" in js
+
+
+def test_agent_approval_ux_and_audit_filters_are_wired():
+    html = read("agents.html")
+    assert 'id="auditDecisionFilter"' in html
+    assert 'id="auditSearchInput"' in html
+    js = read("agents.js")
+    assert "formatDiffHtml" in js
+    assert "/writes/approve-all" in js
+    assert "/writes/reject-all" in js
+    assert "data-approve-all" in js
+    assert "data-reject-all" in js
+    assert "auditDecisionFilter" in js
+    assert "auditSearchInput" in js
+    css = read("styles.css")
+    assert ".diff-add" in css
+    assert ".diff-del" in css
+
+
+def test_followup_sequence_and_quote_comparison_are_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="createFollowupSequence"' in html, page
+        assert 'id="followupSequenceList"' in html, page
+    js = read("app.js")
+    assert "createFollowupSequence" in js
+    assert "renderFollowupSequence" in js
+    assert "/followup-sequence" in js
+    assert "quote-compare-table" in js
+    css = read("styles.css")
+    assert ".quote-compare-table" in css
+    assert ".followup-sequence-list" in css
+
+
+def test_power_workflow_controls_are_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="historySearch"' in html, page
+        assert 'id="historyStatusFilter"' in html, page
+        assert 'id="deleteSessionBtn"' in html, page
+        assert 'id="browseContextBtn"' in html, page
+        assert 'id="contextBrowser"' in html, page
+    js = read("app.js")
+    assert "deleteCurrentSession" in js
+    assert "saveFollowupSequence" in js
+    assert "/api/workspace/files" in js
+    assert "historySearch" in js
+    assert "historyStatusFilter" in js
+
+
+def test_client_directory_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="clientSelect"' in html, page
+    index_html = read("index.html")
+    assert 'id="clientManager"' in index_html
+    assert 'id="clientForm"' in index_html
+    assert 'id="clientList"' in index_html
+    js = read("app.js")
+    assert "loadClients" in js
+    assert "saveClient" in js
+    assert "deleteClient" in js
+    assert "/api/clients" in js
+    assert "body.client_id" in js
+
+
+def test_proposal_tools_are_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="exportHtmlBtn"' in html, page
+        assert 'id="checklistPanel"' in html, page
+        assert 'id="checklistList"' in html, page
+        assert 'id="addChecklistForm"' in html, page
+        assert 'id="paymentPresetSelect"' in html, page
+        assert 'id="createPaymentSchedule"' in html, page
+        assert 'id="paymentScheduleList"' in html, page
+    js = read("app.js")
+    assert "renderChecklist" in js
+    assert "saveChecklist" in js
+    assert "/checklist" in js
+    assert "createPaymentSchedule" in js
+    assert "/payment-schedule" in js
+    assert "exportHtmlProposal" in js
+    assert "/export.html" in js
+
+
+def test_analytics_bar_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="analyticsBar"' in html, page
+    js = read("app.js")
+    assert "loadAnalytics" in js
+    assert "renderAnalytics" in js
+    assert "/api/analytics" in js
+    css = read("styles.css")
+    assert ".analytics-bar" in css
+    assert ".analytics-card" in css
+
+
+def test_command_palette_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="paletteBtn"' in html, page
+        assert 'id="commandPalette"' in html, page
+        assert 'id="commandPaletteInput"' in html, page
+        assert 'id="commandPaletteList"' in html, page
+    js = read("app.js")
+    assert "openCommandPalette" in js
+    assert "renderCommandPalette" in js
+    assert "ctrlKey" in js and "metaKey" in js
+    css = read("styles.css")
+    assert ".palette-list" in css
+    assert ".palette-item" in css
+
+
+def test_tags_pinning_and_snippets_are_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="pinSessionBtn"' in html, page
+        assert 'id="sessionTagsInput"' in html, page
+        assert 'id="saveTagsBtn"' in html, page
+        assert 'id="historyTagFilter"' in html, page
+        assert 'id="snippetInsertSelect"' in html, page
+        assert 'id="insertSnippetBtn"' in html, page
+    index_html = read("index.html")
+    assert 'id="snippetManager"' in index_html
+    assert 'id="snippetForm"' in index_html
+    js = read("app.js")
+    assert "togglePinSession" in js
+    assert "saveSessionTags" in js
+    assert "loadSnippets" in js
+    assert "insertSnippetIntoDraft" in js
+    assert "/api/snippets" in js
+
+
+def test_change_orders_are_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="changeOrderPanel"' in html, page
+        assert 'id="changeOrderForm"' in html, page
+        assert 'id="changeOrderRequest"' in html, page
+        assert 'id="changeOrderList"' in html, page
+    js = read("app.js")
+    assert "renderChangeOrders" in js
+    assert "createChangeOrder" in js
+    assert "/change-orders" in js
+
+
+def test_time_tracker_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="timeLogPanel"' in html, page
+        assert 'id="timeLogForm"' in html, page
+        assert 'id="timeLogSummary"' in html, page
+        assert 'id="timeLogList"' in html, page
+    js = read("app.js")
+    assert "loadTimeEntries" in js
+    assert "renderTimeLog" in js
+    assert "addTimeEntry" in js
+    assert "/time-entries" in js
+
+
+def test_csv_export_is_wired():
+    for page in ("index.html", "lite.html"):
+        html = read(page)
+        assert 'id="exportCsvBtn"' in html, page
+    js = read("app.js")
+    assert "exportCsvBtn" in js
+    assert "/api/sessions/export.csv" in js

@@ -49,9 +49,20 @@ the repo or in the database.
 ```bash
 uv sync --extra dev
 uv run guiaagent selftest
-uv run guiaagent evals
+uv run guiaagent evals --suite all
 uv run guiaagent run "Necesito una landing page para mi estudio."
-uv run pytest -q
+uv run guiaagent sessions list --json
+uv run guiaagent clients list
+uv run guiaagent analytics
+uv run guiaagent doctor
+uv run guiaagent export-csv --target sessions --out sessions.csv
+uv run --extra dev pytest -q
+```
+
+To verify a real OpenAI-compatible endpoint end to end (extraction, draft, tool call, auth error, and optional timeout):
+
+```bash
+GUIAAGENT_API_KEY="sk-..." uv run guiaagent check-provider --base-url https://api.openai.com/v1 --model gpt-4o-mini --check-timeout
 ```
 
 ## Packaging and Windows
@@ -74,18 +85,19 @@ launcher also refuses to run when `web\index.html` is missing, rather than
 starting a server with no interface.
 
 See [docs/packaging.md](docs/packaging.md) for wheel/venv checks, portable data
-paths, and Tauri/Electron wrapper notes.
+paths, Windows Inno Setup (`packaging/guiaagent.iss`), and desktop wrapper notes.
 
 Data stays local: `%USERPROFILE%\.guiaagent` by default, or a portable folder
 when `GUIAAGENT_HOME` is set. The console entry point is `guiaagent`; the server
 binds to `127.0.0.1:8765` and opens the default browser
 (`--no-browser` to suppress that, `--port` to change).
 
-Desktop wrappers: the app is a static web UI talking to a local FastAPI server
-on loopback, so a Tauri/Electron shell can spawn `guiaagent serve --no-browser`,
-load the printed URL, and own the window and updates. Shipping the packaged
-wheel (with `web/` included) is the prerequisite; the shell itself is still
-future work.
+Desktop wrapper (`desktop/`): an Electron shell wraps the local loopback server
+without changing the web contract — `desktop/server.js` allocates a free
+loopback port, sets `GUIAAGENT_HOME` to OS app data, waits for `/api/health`,
+opens `/` or `/lite.html` in a sandboxed window, and stops the child process on
+quit. Run `node --test desktop/test/server.test.js` to test the lifecycle
+against the local backend.
 
 ## What it does
 
